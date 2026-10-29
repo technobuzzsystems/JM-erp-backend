@@ -1,0 +1,11 @@
+---
+description: Keep existing ERP behavior and schema; optimize performance without changing functionality or the database.
+alwaysApply: true
+---
+
+# ERP change constraints
+
+- Do not change existing functionality, API contracts, filters, KPIs, or user-visible behavior unless the user explicitly asks.
+- Do not change the database: no migrations, indexes, schema edits, seed changes, or data backfills unless the user explicitly asks.
+- Treat load time as a requirement. Prefer faster queries, fewer round-trips, parallel reads, smaller payloads, and deferred loads that are not needed for the current screen.
+- If a performance idea needs a schema or behavior change, skip it and use an application-only approach.
