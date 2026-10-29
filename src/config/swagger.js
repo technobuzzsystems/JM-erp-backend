@@ -9,8 +9,8 @@ const options = {
       version: '1.0.0',
       description: 'API Documentation for Laser & Bending ERP Management System',
       contact: {
-        name: 'Hindustan Laser Support',
-        email: 'support@hindustanlaser.com',
+        name: 'JM Laser Support',
+        email: 'support@example.com',
       },
     },
     servers: [
@@ -81,7 +81,7 @@ const options = {
           properties: {
             full_name: { type: 'string', example: 'John Doe' },
             username: { type: 'string', example: 'john.doe' },
-            email: { type: 'string', format: 'email', example: 'john@hindustanlaser.com' },
+            email: { type: 'string', format: 'email', example: 'john@example.com' },
             password: { type: 'string', format: 'password', example: 'Admin@123' },
             role_id: { type: 'integer', example: 2, description: 'Single assigned role ID' },
             status: { type: 'string', enum: ['Active', 'Inactive'], default: 'Active' },
@@ -92,7 +92,7 @@ const options = {
           properties: {
             full_name: { type: 'string', example: 'John Doe' },
             username: { type: 'string', example: 'john.doe' },
-            email: { type: 'string', format: 'email', example: 'john@hindustanlaser.com' },
+            email: { type: 'string', format: 'email', example: 'john@example.com' },
             password: { type: 'string', format: 'password', example: 'Admin@123' },
             role_id: { type: 'integer', example: 2, description: 'Change assigned role' },
             status: { type: 'string', enum: ['Active', 'Inactive'] },

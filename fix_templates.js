@@ -31,7 +31,7 @@ content += `function renderProductionCompleteEmail(data, branding) {
   \`;
 
   return wrapEmailLayout({
-    title: 'Production Completed | Hindustan Laser',
+    title: 'Production Completed | JM Laser',
     preheader: \`Job \${data.jobNumber} cutting and bending completed\`,
     bodyHtml,
     branding,

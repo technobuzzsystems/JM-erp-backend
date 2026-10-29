@@ -22,7 +22,7 @@ module.exports = {
       dispatch_subject: {
         type: Sequelize.STRING(500),
         allowNull: false,
-        defaultValue: 'Your Order Has Been Dispatched | Hindustan Laser',
+        defaultValue: 'Your Order Has Been Dispatched | JM Laser',
       },
       reminder_subject: {
         type: Sequelize.STRING(500),
@@ -48,7 +48,7 @@ module.exports = {
       contact_email: {
         type: Sequelize.STRING(255),
         allowNull: true,
-        defaultValue: 'hindustan@technobuzzsystems.com',
+        defaultValue: 'info@example.com',
       },
       contact_address: {
         type: Sequelize.TEXT,
@@ -57,7 +57,7 @@ module.exports = {
       contact_website: {
         type: Sequelize.STRING(255),
         allowNull: true,
-        defaultValue: 'www.hindustanlaser.com',
+        defaultValue: 'www.example.com',
       },
       dispatch_template: {
         type: Sequelize.TEXT,
@@ -195,15 +195,15 @@ module.exports = {
     await queryInterface.bulkInsert('email_settings', [{
       reminders_enabled: true,
       reminder_days: JSON.stringify([7, 15, 30]),
-      dispatch_subject: 'Your Order Has Been Dispatched | Hindustan Laser',
+      dispatch_subject: 'Your Order Has Been Dispatched | JM Laser',
       reminder_subject: 'Payment Reminder | Invoice {{invoice_number}}',
       company_logo_url: null,
-      company_signature: 'Thank you for choosing Hindustan Laser.\nWe look forward to serving you again.',
+      company_signature: 'Thank you for choosing JM Laser.\nWe look forward to serving you again.',
       bank_details: null,
       contact_phone: null,
-      contact_email: 'hindustan@technobuzzsystems.com',
+      contact_email: 'info@example.com',
       contact_address: null,
-      contact_website: 'www.hindustanlaser.com',
+      contact_website: 'www.example.com',
       dispatch_template: null,
       reminder_template: null,
       updated_by: null,

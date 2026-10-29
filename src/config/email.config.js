@@ -14,7 +14,7 @@ module.exports = {
   secure: parseBool(process.env.SMTP_SECURE, true),
   user: process.env.SMTP_USER || '',
   password: process.env.SMTP_PASSWORD || '',
-  from: process.env.SMTP_FROM || 'Hindustan Laser <hindustan@technobuzzsystems.com>',
+  from: process.env.SMTP_FROM || 'JM Laser <info@example.com>',
   maxRetries: parseInt(process.env.SMTP_MAX_RETRIES || '3', 10),
   retryDelayMs: parseInt(process.env.SMTP_RETRY_DELAY_MS || '2000', 10),
   cronSchedule: process.env.EMAIL_REMINDER_CRON || '0 9 * * *',

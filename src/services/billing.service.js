@@ -521,7 +521,7 @@ function jobPeriodWhere(start_date, end_date) {
  * 2. Else production-report component prices (sheet + cutting + working + punch)
  * Never trust production_reports.total_price alone — it is often left at 0 / stale.
  *
- * with_material = customer supplied the sheet. That material is not Hindustan's investment.
+ * with_material = customer supplied the sheet. That material is not the company's investment.
  */
 function resolveJobCost(job) {
   const plain = job.get ? job.get({ plain: true }) : job;

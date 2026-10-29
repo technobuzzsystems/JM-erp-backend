@@ -31,7 +31,7 @@ module.exports = {
       user_code: await generateUserCode(models.User),
       full_name: 'System Administrator',
       username: 'admin',
-      email: 'admin@hindustanlaser.com',
+      email: 'admin@example.com',
       password_hash,
       role: 'Admin',
       role_id: adminRole.id,

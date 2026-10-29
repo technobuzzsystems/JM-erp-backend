@@ -126,7 +126,7 @@ async function sendDispatchConfirmation(jobCardId) {
 
   return sendEmail({
     to: recipient,
-    subject: 'Your Order Is Ready To Dispatch | Hindustan Laser',
+    subject: 'Your Order Is Ready To Dispatch | JM Laser',
     html,
     emailType: 'Dispatch',
     customerId: jobCard.customer_id,
@@ -188,7 +188,7 @@ async function sendProductionCompleteNotification(jobCardId) {
 
   return sendEmail({
     to: recipient,
-    subject: 'Production Completed: Cutting & Bending | Hindustan Laser',
+    subject: 'Production Completed: Cutting & Bending | JM Laser',
     html,
     emailType: 'ProductionComplete',
     customerId: jobCard.customer_id,
@@ -605,7 +605,7 @@ async function sendCuttingCompleteNotification(jobCardId) {
 
   return sendEmail({
     to: recipient,
-    subject: 'Cutting Operation Completed | Hindustan Laser',
+    subject: 'Cutting Operation Completed | JM Laser',
     html,
     emailType: 'CuttingComplete',
     customerId: jobCard.customer_id,

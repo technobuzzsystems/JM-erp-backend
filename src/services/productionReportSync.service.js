@@ -54,7 +54,7 @@ function buildReportPayload(parsed, jobCard, meta = {}) {
 
   return {
     build_time: normalizer.parseReportDate(fromData.build_time) || new Date(),
-    trade_name: fromData.trade_name || 'HINDUSTAN LASER',
+    trade_name: fromData.trade_name || 'JM LASER',
     job_num: fromData.job_num || jobCard.job_number,
     client_name: fromData.client_name || null,
     plate_num: fromData.plate_num || null,

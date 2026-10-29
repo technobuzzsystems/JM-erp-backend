@@ -100,7 +100,7 @@ function renderQuotationEmail(data, branding = {}) {
   `;
 
   return wrapEmailLayout({
-    title: `Quotation ${data.estimationCode || ''} | Hindustan Laser`,
+    title: `Quotation ${data.estimationCode || ''} | JM Laser`,
     preheader: `Your quoted price: ${formatCurrency(data.quotedPrice)} — Ref: ${data.inquiryCode || ''}`,
     bodyHtml,
     branding,
@@ -163,12 +163,12 @@ function renderInquiryReminderEmail(data, branding = {}) {
     </p>
     <p style="margin:0;color:#64748b;font-size:13px;line-height:1.6;">
       If you are no longer interested in this inquiry, please let us know and we will close it from our end.<br/>
-      Thank you for considering Hindustan Laser for your fabrication needs!
+      Thank you for considering JM Laser for your fabrication needs!
     </p>
   `;
 
   return wrapEmailLayout({
-    title: `Follow-Up: Inquiry ${data.inquiryCode || ''} | Hindustan Laser`,
+    title: `Follow-Up: Inquiry ${data.inquiryCode || ''} | JM Laser`,
     preheader: `We're following up on your inquiry ${data.inquiryCode || ''} — still open after ${daysSince} days`,
     bodyHtml,
     branding,

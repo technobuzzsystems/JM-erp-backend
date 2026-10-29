@@ -128,7 +128,7 @@ async function sendQuotationEmail(inquiryId, drawingId = null, estimationId = nu
 
   const result = await sendEmail({
     to:          recipientEmail,
-    subject:     `Quotation ${estimation.estimation_code} | Hindustan Laser — ${inquiry.inquiry_code}`,
+    subject:     `Quotation ${estimation.estimation_code} | JM Laser — ${inquiry.inquiry_code}`,
     html,
     emailType:   'Quotation',
     customerId:  inquiry.customer_id || null,
@@ -247,7 +247,7 @@ async function processInquiryReminders() {
 
       const result = await sendEmail({
         to:          recipientEmail,
-        subject:     `Follow-Up: Your Inquiry ${inquiry.inquiry_code} is Still Open — Hindustan Laser`,
+        subject:     `Follow-Up: Your Inquiry ${inquiry.inquiry_code} is Still Open — JM Laser`,
         html,
         emailType:   'Reminder',
         customerId:  inquiry.customer_id || null,

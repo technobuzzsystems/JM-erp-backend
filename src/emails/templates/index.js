@@ -33,7 +33,7 @@ function renderRows(rows) {
 }
 
 function wrapEmailLayout({ title, preheader, bodyHtml, branding }) {
-  const companyName = 'Hindustan Laser';
+  const companyName = 'JM Laser';
   const logoSrc = branding.logoCid ? 'cid:company-logo' : (branding.logoUrl || '');
   const logoBlock = logoSrc
     ? `<img src="${logoSrc}" alt="${companyName}" width="160" style="display:block;max-width:160px;height:auto;border:0;" />`
@@ -78,7 +78,7 @@ function wrapEmailLayout({ title, preheader, bodyHtml, branding }) {
           <tr>
             <td style="background:#f7fafc;border-top:1px solid #e6edf5;padding:18px 28px;color:#64748b;font-size:12px;line-height:1.6;">
               <strong style="color:#0f2b46;">${companyName}</strong><br/>
-              ${contactLines || 'hindustan@technobuzzsystems.com'}
+              ${contactLines || 'info@example.com'}
             </td>
           </tr>
         </table>
@@ -115,7 +115,7 @@ function renderDispatchEmail(data, branding) {
   `;
 
   return wrapEmailLayout({
-    title: 'Your Order Is Ready To Dispatch | Hindustan Laser',
+    title: 'Your Order Is Ready To Dispatch | JM Laser',
     preheader: `Job ${data.jobNumber || ''} is ready to dispatch`,
     bodyHtml,
     branding,
@@ -194,7 +194,7 @@ function renderProductionCompleteEmail(data, branding) {
   `;
 
   return wrapEmailLayout({
-    title: 'Production Completed | Hindustan Laser',
+    title: 'Production Completed | JM Laser',
     preheader: `Job ${data.jobNumber} cutting and bending completed`,
     bodyHtml,
     branding,
@@ -221,7 +221,7 @@ function renderCuttingCompleteEmail(data, branding) {
   `;
 
   return wrapEmailLayout({
-    title: 'Cutting Operation Completed | Hindustan Laser',
+    title: 'Cutting Operation Completed | JM Laser',
     preheader: `Job ${data.jobNumber} cutting operation completed`,
     bodyHtml,
     branding,

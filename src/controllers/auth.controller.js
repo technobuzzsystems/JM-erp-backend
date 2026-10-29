@@ -245,13 +245,13 @@ exports.forgotPassword = async (req, res) => {
         const resetUrl = `${process.env.APP_URL || 'http://localhost:4200'}/#/reset-password?token=${resetToken}`;
         await emailService.sendEmail({
           to: user.email,
-          subject: 'Hindustan Laser ERP - Password Reset Request',
+          subject: 'JM Laser ERP - Password Reset Request',
           emailType: 'Other',
           html: `
             <div style="font-family: Arial, sans-serif; padding: 20px; color: #333; line-height: 1.6;">
               <h2 style="color: #10B981;">Password Reset Request</h2>
               <p>Hello <strong>${user.full_name || user.username}</strong>,</p>
-              <p>We received a request to reset your password for your <strong>Hindustan Laser ERP</strong> account.</p>
+              <p>We received a request to reset your password for your <strong>JM Laser ERP</strong> account.</p>
               <p>Click the button below to reset your password (valid for 15 minutes):</p>
               <p style="margin: 25px 0;">
                 <a href="${resetUrl}" style="background-color: #10B981; color: #ffffff; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">

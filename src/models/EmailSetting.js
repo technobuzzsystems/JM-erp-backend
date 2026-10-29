@@ -22,7 +22,7 @@ const EmailSetting = sequelize.define('EmailSetting', {
   dispatch_subject: {
     type: DataTypes.STRING(500),
     allowNull: false,
-    defaultValue: 'Your Order Is Ready To Dispatch | Hindustan Laser',
+    defaultValue: 'Your Order Is Ready To Dispatch | JM Laser',
   },
   reminder_subject: {
     type: DataTypes.STRING(500),
@@ -49,7 +49,7 @@ const EmailSetting = sequelize.define('EmailSetting', {
   contact_email: {
     type: DataTypes.STRING(255),
     allowNull: true,
-    defaultValue: 'hindustan@technobuzzsystems.com',
+    defaultValue: 'info@example.com',
   },
   contact_address: {
     type: DataTypes.TEXT,
@@ -58,7 +58,7 @@ const EmailSetting = sequelize.define('EmailSetting', {
   contact_website: {
     type: DataTypes.STRING(255),
     allowNull: true,
-    defaultValue: 'www.hindustanlaser.com',
+    defaultValue: 'www.example.com',
   },
   dispatch_template: {
     type: DataTypes.TEXT,

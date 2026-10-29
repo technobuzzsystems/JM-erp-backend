@@ -16,7 +16,7 @@ function userFriendlyError(code, fallback) {
     [ERROR_CODES.FILE_TOO_LARGE]: 'The file is too large. Maximum size is 25MB.',
     [ERROR_CODES.PDF_EXTRACTION_FAILED]: 'Could not read the PDF. Try exporting again or upload a PNG screenshot.',
     [ERROR_CODES.OCR_FAILED]: 'Could not read text from the scanned report. Try a clearer scan or PDF export.',
-    [ERROR_CODES.REPORT_FORMAT_NOT_RECOGNIZED]: 'This file does not look like a Hindustan Laser Production Report.',
+    [ERROR_CODES.REPORT_FORMAT_NOT_RECOGNIZED]: 'This file does not look like a JM Laser Production Report.',
     [ERROR_CODES.NO_PRODUCTION_DATA_FOUND]: 'Could not find production data in the report. Please review and enter values manually.',
   };
   return messages[code] || fallback || 'Failed to parse production report.';
@@ -30,7 +30,7 @@ function buildDbPayloadFromReport(reportData, meta = {}) {
   const legacy = mapConfirmToLegacy(reportData);
   return {
     build_time: legacy.build_time ? new Date(legacy.build_time) : new Date(),
-    trade_name: legacy.trade_name || 'HINDUSTAN LASER',
+    trade_name: legacy.trade_name || 'JM LASER',
     job_num: legacy.job_num || meta.jobNumber || null,
     client_name: legacy.client_name || meta.clientName || null,
     plate_num: legacy.plate_num || null,

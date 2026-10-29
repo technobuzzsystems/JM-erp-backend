@@ -84,7 +84,7 @@ async function updateSettings(payload, userId = null) {
   }
   if (payload.dispatch_subject !== undefined) {
     updates.dispatch_subject = String(payload.dispatch_subject || '').trim()
-      || 'Your Order Is Ready To Dispatch | Hindustan Laser';
+      || 'Your Order Is Ready To Dispatch | JM Laser';
   }
   if (payload.reminder_subject !== undefined) {
     updates.reminder_subject = String(payload.reminder_subject || '').trim()
@@ -133,9 +133,9 @@ function getBrandingFromSettings(settings) {
     companySignature: settings.company_signature,
     bankDetails: settings.bank_details,
     contactPhone: settings.contact_phone,
-    contactEmail: settings.contact_email || 'hindustan@technobuzzsystems.com',
+    contactEmail: settings.contact_email || 'info@example.com',
     contactAddress: settings.contact_address,
-    contactWebsite: settings.contact_website || 'www.hindustanlaser.com',
+    contactWebsite: settings.contact_website || 'www.example.com',
   };
 }
 
