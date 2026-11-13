@@ -67,6 +67,7 @@ const {
   compareJobReportThickness,
   resolveChargeInputDimensions,
   roundCurrency,
+  resolveCustomerMaterialPricing,
 } = require('./jobCostCalculation.service');
 const { decimalToNumber } = require('../utils/decimalHelpers');
 const sheetInventoryService = require('./sheetInventory.service');
@@ -400,9 +401,22 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
       ? roundCurrency(Number(productionReport.cut_length_m) * 1000)
       : 0;
 
+  // Resolve customer-specific material/cutting rates, falling back to defaults
+  const resolvedPricing = await resolveCustomerMaterialPricing({
+    customerId: plain.customer_id,
+    materialId: material?.id,
+    materialName: plain.material_name,
+    thicknessMm,
+    subCategoryId: plain.sub_material_id,
+    customer,
+    material,
+  });
+
   // If customer provides their own material, do not charge material cost.
   // Cutting cost, punch cost and bending cost remain unchanged.
-  const materialRate = plain.with_material ? null : (material?.material_rate ?? null);
+  const materialRate = plain.with_material ? null : (resolvedPricing.materialRate ?? null);
+  const cuttingRate = resolvedPricing.cuttingRate ?? customer?.cutting_rate;
+
   const bendingCostManual = plain.bending_required
     ? (overrides.bendingCostManual ?? decimalToNumber(plain.bending_cost) ?? 0)
     : 0;
@@ -421,7 +435,7 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
     density: material?.density,
     materialRate,
     cuttingLengthMm,
-    cuttingRate: customer?.cutting_rate,
+    cuttingRate,
     punchCount: overrides.punchCount ?? resolvePunchCostFromReport(productionReport),
     bendingCostManual,
     cuttingCostManual,

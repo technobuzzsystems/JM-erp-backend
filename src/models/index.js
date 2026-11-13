@@ -43,6 +43,7 @@ const JobCardStageLog = require('./JobCardStageLog');
 const JobCardReworkOrder = require('./JobCardReworkOrder');
 const Quotation = require('./Quotation');
 const QuotationItem = require('./QuotationItem');
+const CustomerMaterialRate = require('./CustomerMaterialRate');
 
 Customer.hasMany(Quotation, { foreignKey: 'customer_id', as: 'quotations' });
 Quotation.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
@@ -302,6 +303,7 @@ module.exports = {
   JobCardReworkOrder,
   Quotation,
   QuotationItem,
+  CustomerMaterialRate,
 };
 
 MaterialMaster.hasMany(MaterialSubCategory, { foreignKey: 'material_id', as: 'sub_categories', onDelete: 'CASCADE' });
@@ -365,3 +367,10 @@ Invoice.hasMany(EmailLog, { foreignKey: 'invoice_id', as: 'emailLogs' });
 EmailLog.belongsTo(Invoice, { foreignKey: 'invoice_id', as: 'invoice' });
 User.hasMany(EmailSetting, { foreignKey: 'updated_by', as: 'updatedEmailSettings' });
 EmailSetting.belongsTo(User, { foreignKey: 'updated_by', as: 'updatedByUser' });
+
+Customer.hasMany(CustomerMaterialRate, { foreignKey: 'customer_id', as: 'material_rates', onDelete: 'CASCADE' });
+CustomerMaterialRate.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
+MaterialMaster.hasMany(CustomerMaterialRate, { foreignKey: 'material_id', as: 'customer_material_rates' });
+CustomerMaterialRate.belongsTo(MaterialMaster, { foreignKey: 'material_id', as: 'material' });
+MaterialSubCategory.hasMany(CustomerMaterialRate, { foreignKey: 'sub_category_id', as: 'customer_material_rates' });
+CustomerMaterialRate.belongsTo(MaterialSubCategory, { foreignKey: 'sub_category_id', as: 'sub_category' });

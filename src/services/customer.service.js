@@ -1,4 +1,5 @@
-const { Customer, Invoice, Payment, JobCard, JobCardProcess, Inquiry } = require('../models');
+const { Customer, CustomerMaterialRate, MaterialMaster, MaterialSubCategory, Invoice, Payment, JobCard, JobCardProcess, Inquiry } = require('../models');
+const { sequelize } = require('../config/database');
 const { Op } = require('sequelize');
 const {
   validateCustomer,
@@ -73,6 +74,17 @@ async function userCanManageCustomerRate(reqUser) {
   const permissions = await authorizationService.getRolePermissionCodes(reqUser.role_id);
   return permissions.has('customers.rate.manage');
 }
+
+
+const MATERIAL_RATES_INCLUDE = {
+  model: CustomerMaterialRate,
+  as: 'material_rates',
+  required: false,
+  include: [
+    { model: MaterialMaster, as: 'material', attributes: ['id', 'material_name', 'material_code'] },
+    { model: MaterialSubCategory, as: 'sub_category', attributes: ['id', 'name'] },
+  ],
+};
 
 const ALLOWED_SORT_FIELDS = ['company_name', 'name', 'mobile', 'created_at', 'outstanding_amount'];
 
@@ -183,6 +195,7 @@ async function getById(id, reqUser) {
   const customerId = parseInt(id, 10);
   const customer = await Customer.findByPk(customerId, {
     attributes: CUSTOMER_DETAIL_ATTRIBUTES,
+    include: [MATERIAL_RATES_INCLUDE],
   });
 
   if (!customer) {
@@ -191,7 +204,7 @@ async function getById(id, reqUser) {
 
   const billingService = require('./billing.service');
   await billingService.recalculateCustomerOutstanding(customerId);
-  await customer.reload();
+  await customer.reload({ include: [MATERIAL_RATES_INCLUDE] });
 
   const creditBalance = await billingService.getCustomerCreditBalance(customerId);
   const canManageRate = await userCanManageCustomerRate(reqUser);
@@ -208,7 +221,8 @@ async function create(data, reqUser) {
   }
 
   const hasRateUpdate = CUSTOMER_RATE_FIELDS.some((field) => parseRateField(data[field]) !== undefined);
-  if (hasRateUpdate) {
+  const hasMaterialRates = Array.isArray(data.material_rates) && data.material_rates.length > 0;
+  if (hasRateUpdate || hasMaterialRates) {
     await assertCanManageCustomerRate(reqUser);
   }
 
@@ -226,9 +240,30 @@ async function create(data, reqUser) {
   };
 
   applyRateFieldsToPayload(data, createPayload);
-  const customer = await Customer.create(createPayload);
 
-  return formatCustomerResponseForUser(customer, true);
+  return sequelize.transaction(async (t) => {
+    const customer = await Customer.create(createPayload, { transaction: t });
+
+    if (hasMaterialRates) {
+      const rows = data.material_rates.map((r) => ({
+        customer_id: customer.id,
+        material_id: parseInt(r.material_id, 10),
+        sub_category_id: (r.sub_category_id !== undefined && r.sub_category_id !== null && r.sub_category_id !== '') ? parseInt(r.sub_category_id, 10) : null,
+        thickness_mm: (r.thickness_mm !== undefined && r.thickness_mm !== null && r.thickness_mm !== '') ? parseFloat(r.thickness_mm) : null,
+        material_rate: (r.material_rate !== undefined && r.material_rate !== null && r.material_rate !== '') ? parseFloat(r.material_rate) : null,
+        cutting_rate: (r.cutting_rate !== undefined && r.cutting_rate !== null && r.cutting_rate !== '') ? parseFloat(r.cutting_rate) : null,
+        is_active: r.is_active !== false,
+      }));
+      await CustomerMaterialRate.bulkCreate(rows, { transaction: t });
+    }
+
+    await customer.reload({
+      include: [MATERIAL_RATES_INCLUDE],
+      transaction: t,
+    });
+
+    return formatCustomerResponseForUser(customer, true);
+  });
 }
 
 async function update(id, data, reqUser) {
@@ -258,15 +293,46 @@ async function update(id, data, reqUser) {
   if (data.address !== undefined) updates.address = data.address != null ? String(data.address).trim() || null : null;
 
   const hasRateUpdate = CUSTOMER_RATE_FIELDS.some((field) => parseRateField(data[field]) !== undefined);
-  if (hasRateUpdate) {
+  const hasMaterialRatesUpdate = data.material_rates !== undefined;
+  if (hasRateUpdate || hasMaterialRatesUpdate) {
     await assertCanManageCustomerRate(reqUser);
+  }
+
+  if (hasRateUpdate) {
     applyRateFieldsToPayload(data, updates);
   }
 
-  await customer.update(updates);
-  await customer.reload();
-  const canManageRate = await userCanManageCustomerRate(reqUser);
-  return formatCustomerResponseForUser(customer, canManageRate);
+  return sequelize.transaction(async (t) => {
+    await customer.update(updates, { transaction: t });
+
+    if (hasMaterialRatesUpdate && Array.isArray(data.material_rates)) {
+      await CustomerMaterialRate.destroy({
+        where: { customer_id: customer.id },
+        transaction: t,
+      });
+
+      if (data.material_rates.length > 0) {
+        const rows = data.material_rates.map((r) => ({
+          customer_id: customer.id,
+          material_id: parseInt(r.material_id, 10),
+          sub_category_id: (r.sub_category_id !== undefined && r.sub_category_id !== null && r.sub_category_id !== '') ? parseInt(r.sub_category_id, 10) : null,
+          thickness_mm: (r.thickness_mm !== undefined && r.thickness_mm !== null && r.thickness_mm !== '') ? parseFloat(r.thickness_mm) : null,
+          material_rate: (r.material_rate !== undefined && r.material_rate !== null && r.material_rate !== '') ? parseFloat(r.material_rate) : null,
+          cutting_rate: (r.cutting_rate !== undefined && r.cutting_rate !== null && r.cutting_rate !== '') ? parseFloat(r.cutting_rate) : null,
+          is_active: r.is_active !== false,
+        }));
+        await CustomerMaterialRate.bulkCreate(rows, { transaction: t });
+      }
+    }
+
+    await customer.reload({
+      include: [MATERIAL_RATES_INCLUDE],
+      transaction: t,
+    });
+
+    const canManageRate = await userCanManageCustomerRate(reqUser);
+    return formatCustomerResponseForUser(customer, canManageRate);
+  });
 }
 
 async function deleteById(id) {

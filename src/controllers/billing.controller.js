@@ -9,6 +9,20 @@ const { generateSequentialCode } = require('../utils/codeHelpers');
 const { isValidPositiveInteger } = require('../validations/customer.validation');
 const { jobHasPurchaseOrder } = require('../utils/jobCardWorkflow');
 
+async function rollbackIfOpen(transaction) {
+  if (transaction && !transaction.finished) {
+    await transaction.rollback();
+  }
+}
+
+function jobAlreadyInvoiced(jobCard) {
+  if (!jobCard) return false;
+  const billingStatus = String(jobCard.billing_status || '').toUpperCase();
+  return Boolean(jobCard.tax_invoice_id)
+    || billingStatus === 'FULLY_INVOICED'
+    || billingStatus === 'BILLED';
+}
+
 exports.createInvoice = asyncHandler(async (req, res) => {
   const t = await sequelize.transaction();
   try {
@@ -16,7 +30,6 @@ exports.createInvoice = asyncHandler(async (req, res) => {
 
     const jobCardId = job_card_id ? parseInt(job_card_id, 10) : null;
     if (job_card_id && Number.isNaN(jobCardId)) {
-      await t.rollback();
       throw new BadRequestError('A valid job_card_id is required');
     }
 
@@ -36,13 +49,11 @@ exports.createInvoice = asyncHandler(async (req, res) => {
       });
     }
     if (job_card_id && !jobCard) {
-      await t.rollback();
       throw new NotFoundError('Job Card not found');
     }
 
     const customerId = parseInt(customer_id, 10);
     if (!isValidPositiveInteger(customerId)) {
-      await t.rollback();
       throw new BadRequestError('A valid customer_id is required');
     }
 
@@ -50,11 +61,9 @@ exports.createInvoice = asyncHandler(async (req, res) => {
       const readyForInvoice = jobCard.status === 'Invoicing'
         || (jobHasPurchaseOrder(jobCard) && jobCard.status === 'Charges');
       if (!readyForInvoice) {
-        await t.rollback();
         throw new BadRequestError('Job must be in Invoicing stage before generating an invoice');
       }
-      if (jobCard.tax_invoice_id || jobCard.billing_status === 'FULLY_INVOICED') {
-        await t.rollback();
+      if (jobAlreadyInvoiced(jobCard)) {
         throw new BadRequestError('An invoice has already been created for this job card');
       }
     }
@@ -71,7 +80,6 @@ exports.createInvoice = asyncHandler(async (req, res) => {
     const hasManualLine = Number.isInteger(qty) && qty > 0 && Number.isFinite(unitPrice) && unitPrice > 0;
 
     if (jobCard && jobHasPurchaseOrder(jobCard) && ['Tax Invoice', 'Proforma Invoice'].includes(invoice_type) && !hasManualLine) {
-      await t.rollback();
       throw new BadRequestError('Enter quantity and unit price to create an invoice for a job with a PO');
     }
 
@@ -146,7 +154,7 @@ exports.createInvoice = asyncHandler(async (req, res) => {
       credit_balance: advanceApplication?.creditLeft ?? 0,
     });
   } catch (error) {
-    await t.rollback();
+    await rollbackIfOpen(t);
     throw error;
   }
 });
@@ -162,11 +170,9 @@ exports.createPayment = asyncHandler(async (req, res) => {
     const customerId = parseInt(customer_id, 10);
 
     if (invoice_id && !isValidPositiveInteger(invoiceId)) {
-      await t.rollback();
       throw new BadRequestError('A valid invoice_id is required');
     }
     if (!isValidPositiveInteger(customerId)) {
-      await t.rollback();
       throw new BadRequestError('A valid customer_id is required');
     }
 
@@ -190,7 +196,7 @@ exports.createPayment = asyncHandler(async (req, res) => {
     await t.commit();
     res.status(201).json(payment);
   } catch (error) {
-    await t.rollback();
+    await rollbackIfOpen(t);
     throw error;
   }
 });

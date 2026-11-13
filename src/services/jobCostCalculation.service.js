@@ -327,6 +327,132 @@ function customerRatesConfigured(customer) {
   return value != null && value > 0;
 }
 
+
+async function resolveCustomerMaterialPricing({
+  customerId,
+  materialId = null,
+  materialName = null,
+  thicknessMm = null,
+  subCategoryId = null,
+  customer = null,
+  material = null,
+}) {
+  const { Customer, CustomerMaterialRate, MaterialMaster } = require('../models');
+  const { Op } = require('sequelize');
+
+  let cust = customer;
+  if (!cust && customerId) {
+    cust = await Customer.findByPk(customerId, {
+      attributes: ['id', 'cutting_rate'],
+    });
+  }
+
+  let mat = material;
+  if (!mat) {
+    if (materialId) {
+      mat = await MaterialMaster.findByPk(materialId, {
+        attributes: ['id', 'material_name', 'material_rate', 'density'],
+      });
+    } else if (materialName) {
+      mat = await MaterialMaster.findOne({
+        where: { material_name: { [Op.iLike]: String(materialName).trim() } },
+        attributes: ['id', 'material_name', 'material_rate', 'density'],
+      });
+    }
+  }
+
+  const defaultMaterialRate = mat?.material_rate != null ? Number(mat.material_rate) : null;
+  const defaultCuttingRate = cust?.cutting_rate != null ? Number(cust.cutting_rate) : null;
+
+  if (!cust?.id || !mat?.id) {
+    return {
+      materialRate: defaultMaterialRate,
+      cuttingRate: defaultCuttingRate,
+      rateConfig: null,
+      matchedBy: 'default',
+    };
+  }
+
+  const configs = await CustomerMaterialRate.findAll({
+    where: {
+      customer_id: cust.id,
+      material_id: mat.id,
+      is_active: true,
+    },
+  });
+
+  if (!configs || configs.length === 0) {
+    return {
+      materialRate: defaultMaterialRate,
+      cuttingRate: defaultCuttingRate,
+      rateConfig: null,
+      matchedBy: 'default',
+    };
+  }
+
+  const targetThk = thicknessMm != null && !Number.isNaN(Number(thicknessMm)) && Number(thicknessMm) > 0
+    ? Number(thicknessMm)
+    : null;
+  const targetSubId = subCategoryId ? parseInt(subCategoryId, 10) : null;
+
+  let bestMatch = null;
+  let matchedBy = 'default';
+
+  if (targetSubId && targetThk != null) {
+    bestMatch = configs.find((c) =>
+      c.sub_category_id === targetSubId &&
+      c.thickness_mm != null &&
+      Math.abs(Number(c.thickness_mm) - targetThk) < 0.01
+    );
+    if (bestMatch) matchedBy = 'sub_category_and_thickness';
+  }
+
+  if (!bestMatch && targetThk != null) {
+    bestMatch = configs.find((c) =>
+      c.thickness_mm != null &&
+      Math.abs(Number(c.thickness_mm) - targetThk) < 0.01 &&
+      (!c.sub_category_id || (targetSubId && c.sub_category_id === targetSubId))
+    );
+    if (bestMatch) matchedBy = 'thickness';
+  }
+
+  if (!bestMatch && targetSubId) {
+    bestMatch = configs.find((c) =>
+      c.sub_category_id === targetSubId &&
+      c.thickness_mm == null
+    );
+    if (bestMatch) matchedBy = 'sub_category';
+  }
+
+  if (!bestMatch) {
+    bestMatch = configs.find((c) => c.sub_category_id == null && c.thickness_mm == null);
+    if (bestMatch) matchedBy = 'material_default';
+  }
+
+  if (!bestMatch) {
+    return {
+      materialRate: defaultMaterialRate,
+      cuttingRate: defaultCuttingRate,
+      rateConfig: null,
+      matchedBy: 'default',
+    };
+  }
+  const effectiveMatRate = (bestMatch?.material_rate != null && Number(bestMatch.material_rate) > 0)
+    ? Number(bestMatch.material_rate)
+    : defaultMaterialRate;
+
+  const effectiveCutRate = (bestMatch?.cutting_rate != null && Number(bestMatch.cutting_rate) > 0)
+    ? Number(bestMatch.cutting_rate)
+    : defaultCuttingRate;
+
+  return {
+    materialRate: effectiveMatRate,
+    cuttingRate: effectiveCutRate,
+    rateConfig: bestMatch,
+    matchedBy,
+  };
+}
+
 module.exports = {
   roundCurrency,
   calculateJobCost,
@@ -340,6 +466,7 @@ module.exports = {
   resolveCostThicknessMm,
   compareJobReportThickness,
   customerRatesConfigured,
+  resolveCustomerMaterialPricing,
 };
 
 

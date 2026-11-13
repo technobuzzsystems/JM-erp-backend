@@ -7,6 +7,7 @@ const {
   calculateJobCost,
   resolveChargeInputDimensions,
   resolveCostThicknessMm,
+  resolveCustomerMaterialPricing,
   roundCurrency,
 } = require('./jobCostCalculation.service');
 const { decimalToNumber } = require('../utils/decimalHelpers');
@@ -40,10 +41,14 @@ function gstStateCode(gstNumber) {
   return value.slice(0, 2);
 }
 
-function calculateTotals(items, extraAmount, customerGstNumber) {
+function calculateTotals(items, extraAmount, customerGstNumber, discountAmount = 0) {
   const taxable = roundMoney(items.reduce((sum, item) => sum + item.amount, 0));
   const extra = roundMoney(extraAmount);
-  const base = roundMoney(taxable + extra);
+  const discount = roundMoney(discountAmount);
+  if (discount > roundMoney(taxable + extra)) {
+    throw new Error('Discount cannot be more than the total amount');
+  }
+  const base = roundMoney(taxable + extra - discount);
   const taxAmount = roundMoney((base * TAX_RATE) / 100);
   const customerState = gstStateCode(customerGstNumber);
   const intraState = !customerState || customerState === COMPANY_GSTIN_STATE;
@@ -65,6 +70,7 @@ function calculateTotals(items, extraAmount, customerGstNumber) {
   return {
     taxable_amount: taxable,
     extra_amount: extra,
+    discount_amount: discount,
     tax_rate_pct: TAX_RATE,
     cgst_amount: cgst,
     sgst_amount: sgst,
@@ -134,6 +140,7 @@ function formatQuotation(quotation) {
     notes: plain.notes || '',
     terms_and_conditions: plain.terms_and_conditions || '',
     extra_amount: money(plain.extra_amount),
+    discount_amount: money(plain.discount_amount),
     taxable_amount: money(plain.taxable_amount),
     tax_rate_pct: money(plain.tax_rate_pct),
     cgst_amount: money(plain.cgst_amount),
@@ -188,6 +195,11 @@ function readHeader(data) {
     throw new Error('Extra amount must be 0 or more');
   }
 
+  const discountAmount = Number(data.discount_amount || 0);
+  if (!Number.isFinite(discountAmount) || discountAmount < 0) {
+    throw new Error('Discount must be 0 or more');
+  }
+
   return {
     customer_id: customerId,
     customer_name: customerName.slice(0, 200),
@@ -198,6 +210,7 @@ function readHeader(data) {
     notes: String(data.notes || '').trim() || null,
     terms_and_conditions: String(data.terms_and_conditions || DEFAULT_TERMS).trim() || null,
     extra_amount: roundMoney(extraAmount),
+    discount_amount: roundMoney(discountAmount),
   };
 }
 
@@ -261,7 +274,7 @@ async function getById(id) {
 async function create(data, userId) {
   const header = readHeader(data);
   const items = normalizeItems(data.items);
-  const totals = calculateTotals(items, header.extra_amount, header.customer_gst_number);
+  const totals = calculateTotals(items, header.extra_amount, header.customer_gst_number, header.discount_amount);
 
   return sequelize.transaction(async (transaction) => {
     await assertCustomer(header.customer_id, transaction);
@@ -293,7 +306,7 @@ async function create(data, userId) {
 async function update(id, data) {
   const header = readHeader(data);
   const items = normalizeItems(data.items);
-  const totals = calculateTotals(items, header.extra_amount, header.customer_gst_number);
+  const totals = calculateTotals(items, header.extra_amount, header.customer_gst_number, header.discount_amount);
 
   return sequelize.transaction(async (transaction) => {
     const quotation = await Quotation.findByPk(id, { transaction, lock: Transaction.LOCK.UPDATE });
@@ -484,15 +497,24 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
   const bendingInput = Number(options.bendingCost);
   const bendingCostManual = Number.isFinite(bendingInput) && bendingInput > 0 ? bendingInput : 0;
 
+  const resolvedPricing = await resolveCustomerMaterialPricing({
+    customerId: customer.id,
+    materialId: material.id,
+    materialName: material.material_name,
+    thicknessMm,
+    customer,
+    material,
+  });
+
   const breakdown = calculateJobCost({
     sheetLengthMm: dimensions.sheetLengthMm,
     sheetWidthMm: dimensions.sheetWidthMm,
     numOfSheets: productionReport.num_of_sheets,
     thicknessMm,
     density: material.density,
-    materialRate: customerProvidesMaterial ? null : material.material_rate,
+    materialRate: customerProvidesMaterial ? null : resolvedPricing.materialRate,
     cuttingLengthMm,
-    cuttingRate: customer.cutting_rate,
+    cuttingRate: resolvedPricing.cuttingRate,
     punchCount: resolvePunchCostFromReport(productionReport),
     bendingCostManual,
     requireCuttingRate: true,
@@ -551,6 +573,7 @@ async function createFromProductionReport(fields, file, userId) {
     notes: fields.notes,
     terms_and_conditions: fields.terms_and_conditions,
     extra_amount: fields.extra_amount || 0,
+    discount_amount: fields.discount_amount || 0,
     items: [{
       particular: calculated.particular,
       quantity: calculated.quantity,

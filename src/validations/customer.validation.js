@@ -28,6 +28,79 @@ function isValidIndianMobile(value) {
   return /^\d{10}$/.test(digits);
 }
 
+function validateCustomerMaterialRates(rates) {
+  const errors = [];
+  if (rates === undefined || rates === null) {
+    return errors;
+  }
+  if (!Array.isArray(rates)) {
+    errors.push('Material rates must be an array');
+    return errors;
+  }
+
+  const seen = new Set();
+
+  rates.forEach((rate, index) => {
+    const rowPrefix = 'Material rate #' + (index + 1) + ': ';
+    if (!rate || typeof rate !== 'object') {
+      errors.push(rowPrefix + 'Invalid configuration format');
+      return;
+    }
+
+    if (!isValidPositiveInteger(rate.material_id)) {
+      errors.push(rowPrefix + 'Valid material selection is required');
+      return;
+    }
+
+    if (rate.sub_category_id !== undefined && rate.sub_category_id !== null && rate.sub_category_id !== '') {
+      if (!isValidPositiveInteger(rate.sub_category_id)) {
+        errors.push(rowPrefix + 'Invalid material sub-category');
+      }
+    }
+
+    let parsedThickness = null;
+    if (rate.thickness_mm !== undefined && rate.thickness_mm !== null && rate.thickness_mm !== '') {
+      const normThk = normalizeDecimalInput(rate.thickness_mm);
+      parsedThickness = normThk != null ? Number(normThk) : NaN;
+      if (Number.isNaN(parsedThickness) || parsedThickness <= 0) {
+        errors.push(rowPrefix + 'Thickness must be a positive number');
+      }
+    }
+
+    let parsedMatRate = null;
+    if (rate.material_rate !== undefined && rate.material_rate !== null && rate.material_rate !== '') {
+      const normMat = normalizeDecimalInput(rate.material_rate);
+      parsedMatRate = normMat != null ? Number(normMat) : NaN;
+      if (Number.isNaN(parsedMatRate) || parsedMatRate < 0) {
+        errors.push(rowPrefix + 'Material rate must be a non-negative number');
+      }
+    }
+
+    let parsedCutRate = null;
+    if (rate.cutting_rate !== undefined && rate.cutting_rate !== null && rate.cutting_rate !== '') {
+      const normCut = normalizeDecimalInput(rate.cutting_rate);
+      parsedCutRate = normCut != null ? Number(normCut) : NaN;
+      if (Number.isNaN(parsedCutRate) || parsedCutRate < 0) {
+        errors.push(rowPrefix + 'Cutting rate must be a non-negative number');
+      }
+    }
+
+    const hasMatRate = parsedMatRate != null && !Number.isNaN(parsedMatRate) && parsedMatRate > 0;
+    const hasCutRate = parsedCutRate != null && !Number.isNaN(parsedCutRate) && parsedCutRate > 0;
+
+    if (!hasMatRate && !hasCutRate) {
+      errors.push(rowPrefix + 'At least one rate (material rate or cutting rate) must be provided');
+    }
+
+    const key = String(rate.material_id) + '_' + String(rate.sub_category_id || 0) + '_' + (parsedThickness != null && !Number.isNaN(parsedThickness) ? parsedThickness.toFixed(2) : 'all');
+    if (seen.has(key)) {
+      errors.push(rowPrefix + 'Duplicate configuration for the same material, sub-category, and thickness');
+    }
+    seen.add(key);
+  });
+
+  return errors;
+}
 function validateCustomer(data, isUpdate = false) {
   const errors = [];
 
@@ -89,6 +162,10 @@ function validateCustomer(data, isUpdate = false) {
       }
     }
   });
+
+    if (data.material_rates !== undefined) {
+    errors.push(...validateCustomerMaterialRates(data.material_rates));
+  }
 
   return errors;
 }
@@ -175,6 +252,7 @@ module.exports = {
   validateCustomerSearch,
   validateCustomerId,
   validateLedgerSearch,
+  validateCustomerMaterialRates,
   isValidPositiveInteger,
   normalizeIndianMobile,
   isValidIndianMobile,

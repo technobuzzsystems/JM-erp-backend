@@ -20,6 +20,9 @@ const MATERIAL_READ_PERMISSIONS = [
   'jobcards.edit',
   'production.cutting_qc.view',
   'production.cutting_qc.manage',
+  'customers.view',
+  'customers.create',
+  'customers.edit',
 ];
 
 router.get('/', authorize(...MATERIAL_READ_PERMISSIONS), materialController.getAll);

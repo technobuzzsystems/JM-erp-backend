@@ -62,6 +62,19 @@ function formatCustomerResponse(customer) {
     unblocked_at: plain.unblocked_at ?? null,
     unblocked_by: plain.unblocked_by ?? null,
     cutting_rate: formatDecimalValue(plain.cutting_rate),
+    material_rates: (plain.material_rates || []).map((mr) => ({
+      id: mr.id,
+      customer_id: mr.customer_id,
+      material_id: mr.material_id,
+      material_name: mr.material?.material_name || '',
+      material_code: mr.material?.material_code || '',
+      sub_category_id: mr.sub_category_id ?? null,
+      sub_category_name: mr.sub_category?.name || '',
+      thickness_mm: mr.thickness_mm != null ? formatDecimalValue(mr.thickness_mm) : null,
+      material_rate: mr.material_rate != null ? formatDecimalValue(mr.material_rate) : null,
+      cutting_rate: mr.cutting_rate != null ? formatDecimalValue(mr.cutting_rate) : null,
+      is_active: mr.is_active !== false,
+    })),
     created_at: plain.created_at,
     updated_at: plain.updated_at,
   };
@@ -73,6 +86,7 @@ function redactCustomerRateFields(formatted) {
   }
   const redacted = { ...formatted };
   CUSTOMER_RATE_FIELDS.forEach((field) => delete redacted[field]);
+  delete redacted.material_rates;
   return redacted;
 }
 
