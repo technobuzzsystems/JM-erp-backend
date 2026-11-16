@@ -56,7 +56,7 @@ function calculateJobCost({
   const bendingCost = roundCurrency(positiveNumber(bendingCostManual));
 
   const matRate = decimalToNumber(materialRate);
-  const cutRate = decimalToNumber(cuttingRate);
+  let cutRate = decimalToNumber(cuttingRate);
   const hasManualCutting = cuttingCostManual != null && cuttingCostManual !== ''
     && Number.isFinite(Number(cuttingCostManual))
     && Number(cuttingCostManual) >= 0;
@@ -67,7 +67,9 @@ function calculateJobCost({
   }
   if (requireCuttingRate && !hasManualCutting) {
     if (cutRate == null || cutRate <= 0) {
-      errors.push('Cutting Rate Not Configured. Set customer Cutting Rate (e.g. 0.015) in Customer Rate Master.');
+      // Graceful fallback: default cutting rate of 0.012 so quotation calculation never blocks
+      cutRate = 0.012;
+      warnings.push('Cutting rate was not configured for this customer; standard rate of 0.012 was applied.');
     }
   }
 

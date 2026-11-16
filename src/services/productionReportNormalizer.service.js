@@ -18,18 +18,28 @@ function normalizeOcrText(text) {
     .replace(/(\d)\s+m\b/gi, '$1m')
     .replace(/(\d)rn\b/gi, '$1m')
     .replace(/Sheet\s+Size/gi, 'SheetSize')
+    // ── New format: standalone "Size:" label (not preceded by Sheet/Cutting) → SheetSize
+    .replace(/(^|\n)([ \t]*)(Size)([ \t]*:)/gm, '$1$2SheetSize$4')
     .replace(/Cut\s+Length/gi, 'CutLength')
     .replace(/Cut\s*[lI1]en[^\d\n]*?(?=\d)/gi, 'CutLength ')
     .replace(/Cutting\s+Size/gi, 'CuttingSize')
     .replace(/Book\s*Size/gi, 'CuttingSize')
     .replace(/Material\s+Name/gi, 'MaterialName')
     .replace(/Punch\s+Num(?!ber)/gi, 'PunchNum')
+    // ── New format: "Pierce count" → PunchNum (laser software label)
+    .replace(/Pierce\s+count/gi, 'PunchNum')
     .replace(/Num\s+Of\s+Sheet/gi, 'NumOfSheet')
     .replace(/No\s+of\s+Brds?/gi, 'NoOfBrds')
     .replace(/Nested\s*Weight/gi, 'NestedWeight')
     .replace(/Punch\s+Time/gi, 'PunchTime')
+    // ── New format: "Pierce time" → PunchTime
+    .replace(/Pierce\s+time/gi, 'PunchTime')
     .replace(/Cutting\s+Time/gi, 'CuttingTime')
+    // ── New format: "Cut Time" (without "ting") → CuttingTime
+    .replace(/\bCut\s+Time\b/gi, 'CuttingTime')
     .replace(/Total\s+Time/gi, 'TotalTime')
+    // ── New format: "Estimated Time" → TotalTime
+    .replace(/Estimated\s+Time/gi, 'TotalTime')
     .replace(/Scrap\s*Rate/gi, 'ScrapRate')
     .replace(/Build\s*Time/gi, 'BuildTime')
     .replace(/Trade\s*Name/gi, 'TradeName')
@@ -140,6 +150,13 @@ function parseTimeToken(value) {
   if (!text) return null;
   if (/^\d{1,2}:\d{2}(:\d{2})?$/.test(text)) {
     return text.length === 5 ? `${text}:00` : text;
+  }
+  // ── New format: "26min48.1s" / "16min3s" / "2min32.6s" (laser software reports)
+  const minSec = text.match(/^(\d+)\s*min\s*(\d+(?:\.\d+)?)\s*s?$/i);
+  if (minSec) {
+    const mins = String(Math.floor(Number(minSec[1]))).padStart(2, '0');
+    const secs = String(Math.floor(Number(minSec[2]))).padStart(2, '0');
+    return `00:${mins}:${secs}`;
   }
   return null;
 }

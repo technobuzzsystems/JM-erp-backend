@@ -1,5 +1,19 @@
 const quotationService = require('../services/quotation.service');
 
+// OCR on image-based PDFs can take a long time; cap it so the gateway never times out first.
+const CALCULATE_TIMEOUT_MS = 55_000; // 55 s — safely under typical 60-120 s gateway limits
+
+function withTimeout(promise, ms) {
+  return Promise.race([
+    promise,
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error(
+        'Reading the production report took too long. Please upload a text-based PDF export from the laser software instead of a screenshot/image.'
+      )), ms)
+    ),
+  ]);
+}
+
 exports.searchJobCards = async (req, res) => {
   try {
     const jobCards = await quotationService.searchJobCards(req.query.search);
@@ -11,13 +25,18 @@ exports.searchJobCards = async (req, res) => {
 
 exports.calculate = async (req, res) => {
   try {
-    const result = await quotationService.calculateFromProductionReport(
-      req.body.customer_id,
-      req.file,
-      {
-        bendingCost: req.body.bending_cost,
-        customerProvidesMaterial: req.body.customer_provides_material,
-      }
+    const result = await withTimeout(
+      quotationService.calculateFromProductionReport(
+        req.body.customer_id,
+        req.file,
+        {
+          bendingCost: req.body.bending_cost,
+          customerProvidesMaterial: req.body.customer_provides_material,
+          materialName: req.body.material_name || req.body.material,
+          thickness: req.body.thickness,
+        }
+      ),
+      CALCULATE_TIMEOUT_MS
     );
     res.json(result);
   } catch (error) {

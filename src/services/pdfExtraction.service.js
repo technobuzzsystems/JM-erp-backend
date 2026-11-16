@@ -20,6 +20,11 @@ const REPORT_KEYWORDS = [
   'Hole time',     // new machine format: "Hole time/count"
   'PriceInfo',
   'Price Info',
+  'Pierce count',  // laser machine format
+  'Pierce time',
+  'Cut Time',
+  'Travel length',
+  'Travel time',
 ];
 
 function countKeywordHits(text) {
@@ -43,9 +48,9 @@ function hasCompleteReportSignals(text) {
   if (!hasMeaningfulProductionReportText(raw)) {
     return false;
   }
-  const hasCutValue = /(?:CutLength|Cut\s*len\.?\s*\(?m\)?)[^\n]{0,48}\d+(?:\.\d+)?/i.test(raw)
-    || /\d+(?:\.\d+)?\s*m\b/i.test(raw);
-  const hasSizeValue = /(?:SheetSize|CuttingSize|Book\s*Size)[^\n]{0,80}\d+(?:\.\d+)?\s*[xX*×]\s*\d+/i.test(raw)
+  const hasCutValue = /(?:Cut\s*Length|CutLength|Cut\s*len\.?\s*\(?m\)?)[^\n]{0,48}\d+(?:\.\d+)?/i.test(raw)
+    || /\d+(?:\.\d+)?\s*(?:mm|m)\b/i.test(raw);
+  const hasSizeValue = /(?:SheetSize|CuttingSize|Book\s*Size|\bSize\s*:)[^\n]{0,80}\d+(?:\.\d+)?\s*[xX*×]\s*\d+/i.test(raw)
     || /\d{2,5}(?:\.\d+)?\s*[xX*×]\s*\d{2,5}/.test(raw);
   return hasCutValue && hasSizeValue;
 }

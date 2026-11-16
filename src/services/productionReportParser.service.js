@@ -195,27 +195,76 @@ function extractMaterialFields(text, report, confidence) {
   ]);
   if (materialMatch) {
     const value = normalizer.cleanText(materialMatch[1]);
-    if (value && !/^Thickness$/i.test(value)) {
+    if (value && !/^(Thickness|SheetSize|CuttingSize|NumOfSheet)$/i.test(value)) {
       // Keep material names as-is (e.g. MS must not become M5)
       report.material.materialName = value.split(/\s{2,}/)[0];
       setConfidence(confidence, 'material.materialName', 0.92);
     }
-  } else {
-    const known = pickMatch(text, [/\b(MS|SS|CRCA|AL|GI|HR|CR|BRASS|CU)\b/i]);
+  }
+
+  if (!report.material.materialName) {
+    // Table layout: header row has MaterialName + Thickness; value row starts with the material
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const headerIdx = lines.findIndex((l) => /MaterialName/i.test(l) && /Thickness/i.test(l));
+    if (headerIdx >= 0) {
+      const valLine = lines.slice(headerIdx + 1, headerIdx + 5).find((l) =>
+        /\d+(?:\.\d+)?\s*mm/i.test(l) && !/MaterialName|BuildTime|PlateNum|JobNum/i.test(l)
+      );
+      if (valLine) {
+        const token = valLine.match(/^([A-Za-z][A-Za-z0-9./_-]*)/);
+        if (token && !/^(Thickness|SheetSize|CuttingSize|NumOfSheet|mm)$/i.test(token[1])) {
+          report.material.materialName = token[1].toUpperCase();
+          setConfidence(confidence, 'material.materialName', 0.92);
+        }
+      }
+    }
+  }
+
+  if (!report.material.materialName) {
+    const known = pickMatch(text, [/\b(MS|SS\d*|CRCA|AL|GI|HR|CR|BRASS|CU)\b/i]);
     if (known) {
       report.material.materialName = known[1].toUpperCase();
       setConfidence(confidence, 'material.materialName', 0.75);
     }
   }
 
+  // ── New format fallback: material + thickness embedded in the DWG file path printed in the
+  // report header, e.g. "D:\path\3 mm ms 23.5x60 jm3112026.dwg"
+  // Only used when no labeled MaterialName / known abbreviation was found above.
+  if (!report.material.materialName || !report.material.thickness) {
+    const dwgPath = pickMatch(text, [/([^\n]+\.dwg)/i]);
+    if (dwgPath) {
+      const segment = dwgPath[1].split(/[\\/]/).pop() || '';
+      if (!report.material.materialName) {
+        const matInPath = segment.match(/\b(MS|SS\d*|CRCA|AL|GI|HR|CR|BRASS|CU)\b/i);
+        if (matInPath) {
+          report.material.materialName = matInPath[1].toUpperCase();
+          setConfidence(confidence, 'material.materialName', 0.65);
+        }
+      }
+      if (!report.material.thickness) {
+        const thkInPath = segment.match(/\b(\d+(?:\.\d+)?)\s*mm\b/i);
+        if (thkInPath) {
+          report.material.thickness = normalizer.parseNumber(thkInPath[1]);
+          setConfidence(confidence, 'material.thickness', 0.65);
+        }
+      }
+    }
+  }
+
   const thicknessMatch = pickMatch(text, [
     /Thickness\s*[:\-]?\s*(\d+(?:\.\d+)?)\s*mm/i,
     /Thickness[\s\S]{0,30}?(\d+(?:\.\d+)?)\s*mm/i,
+    // Generic "Nmm" fallback — cap at 100 mm to avoid matching CutLength/sheet-dimension values
     /(?:^|[\s:])(?<![xX*A-]\s*)(\d+(?:\.\d+)?)\s*mm\b/i,
   ]);
   if (thicknessMatch) {
-    report.material.thickness = normalizer.parseNumber(thicknessMatch[1]);
-    setConfidence(confidence, 'material.thickness', /Thickness/i.test(thicknessMatch[0]) ? 0.95 : 0.8);
+    const thkVal = normalizer.parseNumber(thicknessMatch[1]);
+    // Sanity-check: real sheet metal thickness is 0.3–100 mm; ignore if suspiciously large
+    if (thkVal != null && thkVal <= 100) {
+      report.material.thickness = thkVal;
+      setConfidence(confidence, 'material.thickness', /Thickness/i.test(thicknessMatch[0]) ? 0.95 : 0.8);
+    }
   }
 
   const sheetMatch = pickMatch(text, [
@@ -330,17 +379,33 @@ function extractProductionFields(text, report, confidence) {
     setConfidence(confidence, 'production.nestedWeight', 0.9);
   }
 
-  const cutLength = pickMatch(text, [
-    /CutLength[^\d]*?(\d+(?:\.\d+)?)\s*m\b/i,
-    /CutLength[^\d]*?(\d+(?:\.\d+)?)/i,
-    // "Cut len.(m)" format used by some machines — e.g. "Cut len.(m)  3.413"
-    /Cut\s*len\.\s*\(m\)\s*[:\-]?\s*(\d+(?:\.\d+)?)/i,
-    /(\d+\.\d{2,3})\s*m\b/i,
+  // ── New format: "CutLength: 75872.22mm" — value printed in millimetres; convert to metres.
+  // Check mm first so we don't misread mm as m (which would give 75 km).
+  const cutLengthMm = pickMatch(text, [
+    /CutLength[^\d]*?(\d+(?:\.\d+)?)\s*mm\b/i,
   ]);
-  if (cutLength) {
-    // Extract printed value only — do not convert or recalculate
-    report.production.cutLength = normalizer.parseNumber(cutLength[1], { decimals: 3 });
-    setConfidence(confidence, 'production.cutLength', /m\b/i.test(cutLength[0]) ? 0.96 : 0.8);
+  if (cutLengthMm) {
+    const valueInMm = normalizer.parseNumber(cutLengthMm[1], { decimals: 3 });
+    if (valueInMm != null) {
+      report.production.cutLength = Number((valueInMm / 1000).toFixed(3));
+      setConfidence(confidence, 'production.cutLength', 0.96);
+    }
+  }
+
+  // Standard metres-based patterns (existing machines).
+  if (report.production.cutLength == null) {
+    const cutLength = pickMatch(text, [
+      /CutLength[^\d]*?(\d+(?:\.\d+)?)\s*m\b/i,
+      /CutLength[^\d]*?(\d+(?:\.\d+)?)/i,
+      // "Cut len.(m)" format used by some machines — e.g. "Cut len.(m)  3.413"
+      /Cut\s*len\.\s*\(m\)\s*[:\-]?\s*(\d+(?:\.\d+)?)/i,
+      /(\d+\.\d{2,3})\s*m\b/i,
+    ]);
+    if (cutLength) {
+      // Extract printed value only — do not convert or recalculate
+      report.production.cutLength = normalizer.parseNumber(cutLength[1], { decimals: 3 });
+      setConfidence(confidence, 'production.cutLength', /m\b/i.test(cutLength[0]) ? 0.96 : 0.8);
+    }
   }
 
   // Metrics data row: Util% Scrap% WeightKg CutLength m CuttingTime PunchNum PunchTime TotalTime
@@ -350,6 +415,8 @@ function extractProductionFields(text, report, confidence) {
     /CuttingTime\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i,
     // "Cut time  00:01:11.932" format used by some machines
     /Cut\s*time\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i,
+    // ── New format: "CuttingTime: 16min3s" (after normaliser renames "Cut Time")
+    /CuttingTime\s*[:\-]?\s*(\d+\s*min\s*\d+(?:\.\d+)?\s*s?)/i,
   ]);
   if (cuttingTime && !report.production.cuttingTime) {
     report.production.cuttingTime = normalizer.parseTimeToken(cuttingTime[1]);
@@ -360,6 +427,8 @@ function extractProductionFields(text, report, confidence) {
     /PunchTime\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i,
     // "Hole time/count  00:00:09.750/13" — hole time is punch time
     /Hole\s*time\/count\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?)/i,
+    // ── New format: "PunchTime: 2min32.6s" (after normaliser renames "Pierce time")
+    /PunchTime\s*[:\-]?\s*(\d+\s*min\s*\d+(?:\.\d+)?\s*s?)/i,
   ]);
   if (punchTime && !report.production.punchTime) {
     report.production.punchTime = normalizer.parseTimeToken(punchTime[1]);
@@ -370,6 +439,8 @@ function extractProductionFields(text, report, confidence) {
     /TotalTime\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i,
     // "Total time  00:01:26.786" format used by some machines
     /Total\s*time\s*[:\-]?\s*(\d{1,2}:\d{2}(?::\d{2})?)/i,
+    // ── New format: "TotalTime: 26min48.1s" (after normaliser renames "Estimated Time")
+    /TotalTime\s*[:\-]?\s*(\d+\s*min\s*\d+(?:\.\d+)?\s*s?)/i,
   ]);
   if (totalTime && !report.production.totalTime) {
     report.production.totalTime = normalizer.parseTimeToken(totalTime[1]);
@@ -664,7 +735,13 @@ function looksLikeProductionReport(text) {
     // New machine format: "Cut len.(m)" + "Book Size"
     || (/Cut\s*len\.\s*\(m\)/i.test(text) && /Book\s*Size/i.test(text))
     // Fallback: has both a Cut length value and Hole/Piercing info
-    || (/Cut\s*len\.\s*\(m\)/i.test(text) && /Hole\s*time/i.test(text));
+    || (/Cut\s*len\.\s*\(m\)/i.test(text) && /Hole\s*time/i.test(text))
+    // ── New format: "CutLength" (mm value) + "PunchNum" (from "Pierce count" normalisation)
+    || (/CutLength/i.test(text) && /PunchNum/i.test(text))
+    // ── New format: "CutLength" + "SheetSize" after "Size:" normalisation
+    || (/CutLength/i.test(text) && /\d+(?:\.\d+)?\s*mm\b/i.test(text) && /\d+\s*x\s*\d+/i.test(text))
+    // ── New format: standalone "Report" title + CutLength in mm
+    || (/^\s*Report\s*$/im.test(text) && /CutLength/i.test(text));
 }
 
 /**

@@ -466,7 +466,7 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
     throw new Error(parsed.error || 'Could not read the production report. Upload the PDF or image from the laser software.');
   }
 
-  const materialName = String(legacy.material_name || '').trim()
+  const materialName = String(legacy.material_name || options.materialName || options.material || '').trim()
     || materialNameFromTableText(parsed.rawText || '');
   if (!materialName) {
     throw new Error('The production report has no material name.');
@@ -483,7 +483,7 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
   const productionReport = {
     sheet_size: legacy.sheet_size,
     cutting_size: legacy.cutting_size,
-    thickness: legacy.thickness,
+    thickness: legacy.thickness || (options.thickness ? `${options.thickness}mm` : null),
     num_of_sheets: legacy.num_of_sheets || 1,
     cut_length_m: legacy.cut_length_m,
     punch_num: legacy.punch_num,
@@ -607,7 +607,7 @@ async function calculateFromReportWithRate(file, options = {}) {
     throw new Error(parsed.error || 'Could not read the production report. Upload the PDF or image from the laser software.');
   }
 
-  const materialName = String(legacy.material_name || '').trim()
+  const materialName = String(legacy.material_name || options.materialName || options.material || '').trim()
     || materialNameFromTableText(parsed.rawText || '');
   if (!materialName) {
     throw new Error('The production report has no material name.');
@@ -624,7 +624,7 @@ async function calculateFromReportWithRate(file, options = {}) {
   const productionReport = {
     sheet_size: legacy.sheet_size,
     cutting_size: legacy.cutting_size,
-    thickness: legacy.thickness,
+    thickness: legacy.thickness || (options.thickness ? `${options.thickness}mm` : null),
     num_of_sheets: legacy.num_of_sheets || 1,
     cut_length_m: legacy.cut_length_m,
     punch_num: legacy.punch_num,
