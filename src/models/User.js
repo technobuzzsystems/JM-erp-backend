@@ -29,6 +29,10 @@ const User = sequelize.define('User', {
       isEmail: true,
     },
   },
+  mobile: {
+    type: DataTypes.STRING(10),
+    allowNull: true,
+  },
   password_hash: {
     type: DataTypes.STRING,
     allowNull: false,

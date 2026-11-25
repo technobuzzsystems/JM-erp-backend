@@ -13,6 +13,7 @@ const {
   signAccessToken,
 } = require('../utils/authTokens');
 const userService = require('../services/user.service');
+const otpAuthService = require('../services/otpAuth.service');
 const authorizationService = require('../services/authorization.service');
 require('dotenv').config();
 
@@ -101,6 +102,30 @@ exports.login = async (req, res) => {
   }
 };
 
+exports.sendOtp = async (req, res) => {
+  try {
+    const result = await otpAuthService.sendOtp(req.body?.mobile);
+    res.json(result);
+  } catch (error) {
+    const status = error.statusCode || 500;
+    res.status(status).json({
+      error: error.publicMessage || 'Unable to send OTP. Try again later.',
+    });
+  }
+};
+
+exports.verifyOtp = async (req, res) => {
+  try {
+    const result = await otpAuthService.verifyOtp(req.body?.mobile, req.body?.otp, req, res);
+    res.json(result);
+  } catch (error) {
+    const status = error.statusCode || 500;
+    res.status(status).json({
+      error: error.publicMessage || 'Invalid or expired OTP',
+    });
+  }
+};
+
 exports.refreshToken = async (req, res) => {
   const refreshToken = resolveRefreshToken(req);
   if (!refreshToken) {
@@ -151,7 +176,7 @@ exports.logout = async (req, res) => {
 exports.getProfile = async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id, {
-      attributes: ['id', 'user_code', 'full_name', 'username', 'email', 'role', 'role_id', 'status', 'created_at', 'updated_at'],
+      attributes: ['id', 'user_code', 'full_name', 'username', 'email', 'mobile', 'role', 'role_id', 'status', 'created_at', 'updated_at'],
       include: [roleInclude],
     });
     if (!user) {

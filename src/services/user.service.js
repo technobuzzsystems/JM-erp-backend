@@ -6,6 +6,7 @@ const {
   validateUserSearch,
   validateAdminResetPassword,
 } = require('../validations/user.validation');
+const { normalizeIndianMobile } = require('../validations/customer.validation');
 const {
   generateUserCode,
   formatUserListResponse,
@@ -23,6 +24,7 @@ const userAttributes = [
   'full_name',
   'username',
   'email',
+  'mobile',
   'role',
   'role_id',
   'status',
@@ -161,6 +163,22 @@ async function assertUniqueEmail(email, excludeId = null) {
   }
 }
 
+function normalizedMobile(value) {
+  if (value === undefined) return undefined;
+  if (value === null || String(value).trim() === '') return null;
+  return normalizeIndianMobile(value);
+}
+
+async function assertUniqueMobile(mobile, excludeId = null) {
+  if (!mobile) return;
+  const where = { mobile };
+  if (excludeId) where.id = { [Op.ne]: excludeId };
+  const existing = await User.findOne({ where });
+  if (existing) {
+    throw new Error('Mobile number is already registered to another user');
+  }
+}
+
 async function resolveActiveRole(roleId) {
   const role = await Role.findOne({
     where: {
@@ -188,6 +206,8 @@ async function create(data, actorId) {
 
   await assertUniqueUsername(trimmedUsername);
   await assertUniqueEmail(trimmedEmail);
+  const mobile = normalizedMobile(data.mobile);
+  await assertUniqueMobile(mobile);
 
   const roleRecord = await resolveActiveRole(parseInt(data.role_id, 10));
   const password_hash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
@@ -198,6 +218,7 @@ async function create(data, actorId) {
     full_name: trimmedFullName,
     username: trimmedUsername,
     email: trimmedEmail,
+    mobile: mobile || null,
     password_hash,
     role: roleRecord.name,
     role_id: roleRecord.id,
@@ -236,6 +257,12 @@ async function update(id, data, actorId) {
     const trimmedEmail = data.email.trim().toLowerCase();
     await assertUniqueEmail(trimmedEmail, id);
     updates.email = trimmedEmail;
+  }
+
+  if (data.mobile !== undefined) {
+    const mobile = normalizedMobile(data.mobile);
+    await assertUniqueMobile(mobile, id);
+    updates.mobile = mobile;
   }
 
   if (data.role_id !== undefined) {

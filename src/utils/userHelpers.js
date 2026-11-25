@@ -30,6 +30,7 @@ function formatUserResponse(user) {
     full_name: plain.full_name,
     username: plain.username,
     email: plain.email,
+    mobile: plain.mobile || null,
     role: plain.roleRecord?.name || plain.role,
     role_id: plain.role_id,
     role_code: plain.roleRecord?.role_code || null,

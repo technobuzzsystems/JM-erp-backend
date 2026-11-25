@@ -44,6 +44,7 @@ const JobCardReworkOrder = require('./JobCardReworkOrder');
 const Quotation = require('./Quotation');
 const QuotationItem = require('./QuotationItem');
 const CustomerMaterialRate = require('./CustomerMaterialRate');
+const LoginOtp = require('./LoginOtp');
 
 Customer.hasMany(Quotation, { foreignKey: 'customer_id', as: 'quotations' });
 Quotation.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
@@ -190,6 +191,8 @@ Permission.belongsTo(User, { foreignKey: 'updated_by', as: 'updater' });
 // User <-> LoginHistory
 User.hasMany(LoginHistory, { foreignKey: 'user_id', as: 'loginHistories' });
 LoginHistory.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+User.hasMany(LoginOtp, { foreignKey: 'user_id', as: 'loginOtps' });
+LoginOtp.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
 // User <-> AuditLog
 User.hasMany(AuditLog, { foreignKey: 'user_id', as: 'auditLogs' });
@@ -304,6 +307,7 @@ module.exports = {
   Quotation,
   QuotationItem,
   CustomerMaterialRate,
+  LoginOtp,
 };
 
 MaterialMaster.hasMany(MaterialSubCategory, { foreignKey: 'material_id', as: 'sub_categories', onDelete: 'CASCADE' });

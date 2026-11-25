@@ -1,3 +1,5 @@
+const { isValidIndianMobile } = require('./customer.validation');
+
 const USER_STATUSES = ['Active', 'Inactive'];
 
 const PASSWORD_POLICY = {
@@ -106,6 +108,12 @@ function validateUser(data, isUpdate = false) {
 
     if (data.role_id !== undefined) {
       errors.push(...validateRoleId(data.role_id, { required: true }));
+    }
+  }
+
+  if (data.mobile !== undefined && data.mobile !== null && String(data.mobile).trim() !== '') {
+    if (!isValidIndianMobile(data.mobile)) {
+      errors.push('Mobile number must be a valid 10-digit number');
     }
   }
 
