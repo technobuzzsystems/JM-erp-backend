@@ -31,6 +31,11 @@ exports.calculate = async (req, res) => {
         req.file,
         {
           bendingCost: req.body.bending_cost,
+          fabricationCost: req.body.fabrication_cost,
+          powderCoatingCost: req.body.powder_coating_cost,
+          weldingRequired: req.body.welding_required,
+          weldingType: req.body.welding_type,
+          weldingCost: req.body.welding_cost,
           customerProvidesMaterial: req.body.customer_provides_material,
           materialName: req.body.material_name || req.body.material,
           thickness: req.body.thickness,

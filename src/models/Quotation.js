@@ -64,6 +64,27 @@ const Quotation = sequelize.define('Quotation', {
     type: DataTypes.DECIMAL(12, 2),
     allowNull: true,
   },
+  fabrication_cost: {
+    type: DataTypes.DECIMAL(12, 2),
+    allowNull: true,
+  },
+  powder_coating_cost: {
+    type: DataTypes.DECIMAL(12, 2),
+    allowNull: true,
+  },
+  welding_required: {
+    type: DataTypes.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  },
+  welding_type: {
+    type: DataTypes.STRING(30),
+    allowNull: true,
+  },
+  welding_cost: {
+    type: DataTypes.DECIMAL(12, 2),
+    allowNull: true,
+  },
   status: {
     type: DataTypes.STRING(20),
     allowNull: false,

@@ -39,6 +39,9 @@ function calculateJobCost({
   cuttingRate = null,
   punchCount = 0,
   bendingCostManual = 0,
+  fabricationCostManual = 0,
+  powderCoatingCostManual = 0,
+  weldingCostManual = 0,
   cuttingCostManual = null,
   requireCuttingRate = true,
   requireMaterialRate = true,
@@ -54,6 +57,9 @@ function calculateJobCost({
   const punches = positiveNumber(punchCount);
   const cutLength = positiveNumber(cuttingLengthMm);
   const bendingCost = roundCurrency(positiveNumber(bendingCostManual));
+  const fabricationCost = roundCurrency(positiveNumber(fabricationCostManual));
+  const powderCoatingCost = roundCurrency(positiveNumber(powderCoatingCostManual));
+  const weldingCost = roundCurrency(positiveNumber(weldingCostManual));
 
   const matRate = decimalToNumber(materialRate);
   let cutRate = decimalToNumber(cuttingRate);
@@ -102,7 +108,7 @@ function calculateJobCost({
 
   const punchCost = punches > 0 ? roundCurrency(punches) : 0;
 
-  const totalJobCost = roundCurrency(materialCost + cuttingCost + punchCost + bendingCost);
+  const totalJobCost = roundCurrency(materialCost + cuttingCost + punchCost + bendingCost + fabricationCost + powderCoatingCost + weldingCost);
 
   const sheetFormula = sheetLength > 0 && sheetWidth > 0 && thickness > 0 && matDensity > 0
     ? `${formatFormulaNumber(sheetLength)} × ${formatFormulaNumber(sheetWidth)} × ${formatFormulaNumber(thickness)} × ${formatFormulaNumber(matDensity)} / 1,000,000 = ${formatFormulaNumber(materialWeight, 3)} Kg`
@@ -122,6 +128,9 @@ function calculateJobCost({
       ? `PunchNum (report) = ₹${formatFormulaNumber(punchCost, 2)}`
       : null,
     bendingCost: bendingCost > 0 ? `Manual entry = ₹${formatFormulaNumber(bendingCost, 2)}` : null,
+    fabricationCost: fabricationCost > 0 ? `Manual entry = ₹${formatFormulaNumber(fabricationCost, 2)}` : null,
+    powderCoatingCost: powderCoatingCost > 0 ? `Manual entry = ₹${formatFormulaNumber(powderCoatingCost, 2)}` : null,
+    weldingCost: weldingCost > 0 ? `Manual entry = ₹${formatFormulaNumber(weldingCost, 2)}` : null,
   };
 
   return {
@@ -130,6 +139,9 @@ function calculateJobCost({
     cuttingCost,
     punchCost,
     bendingCost,
+    fabricationCost,
+    powderCoatingCost,
+    weldingCost,
     totalJobCost,
     errors,
     warnings,
@@ -145,6 +157,8 @@ function calculateJobCost({
       materialRate: matRate,
       cuttingRate: cutRate,
       bendingCostManual: bendingCost,
+      fabricationCostManual: fabricationCost,
+      powderCoatingCostManual: powderCoatingCost,
       cuttingCostManual: manualCutting,
     },
   };

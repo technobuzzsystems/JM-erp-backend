@@ -157,6 +157,11 @@ function formatQuotation(quotation) {
     cutting_cost: plain.cutting_cost != null ? money(plain.cutting_cost) : null,
     punch_cost: plain.punch_cost != null ? money(plain.punch_cost) : null,
     bending_cost: plain.bending_cost != null ? money(plain.bending_cost) : null,
+    fabrication_cost: plain.fabrication_cost != null ? money(plain.fabrication_cost) : null,
+    powder_coating_cost: plain.powder_coating_cost != null ? money(plain.powder_coating_cost) : null,
+    welding_required: Boolean(plain.welding_required),
+    welding_type: plain.welding_type || null,
+    welding_cost: plain.welding_cost != null ? money(plain.welding_cost) : null,
     items: (plain.items || []).map(formatItem),
     created_at: plain.created_at,
     updated_at: plain.updated_at,
@@ -291,6 +296,11 @@ async function create(data, userId) {
       cutting_cost: data.cutting_cost ?? null,
       punch_cost: data.punch_cost ?? null,
       bending_cost: data.bending_cost ?? null,
+      fabrication_cost: data.fabrication_cost ?? null,
+      powder_coating_cost: data.powder_coating_cost ?? null,
+      welding_required: Boolean(data.welding_required),
+      welding_type: data.welding_type || null,
+      welding_cost: data.welding_cost ?? null,
     }, { transaction });
 
     await QuotationItem.bulkCreate(
@@ -360,6 +370,21 @@ function defaults() {
 
 function flagOn(value) {
   return value === true || value === 'true' || value === '1' || value === 'on';
+}
+
+function weldingSelection(options) {
+  const required = flagOn(options.weldingRequired);
+  if (!required) return { required: false, type: null, cost: 0 };
+  const type = String(options.weldingType || '').trim();
+  if (type !== 'only_welding' && type !== 'laser_welding') {
+    throw new Error('Select Only welding or Laser welding.');
+  }
+  const amount = Number(options.weldingCost);
+  return {
+    required: true,
+    type,
+    cost: Number.isFinite(amount) && amount > 0 ? amount : 0,
+  };
 }
 
 /** Bodor table reports print MaterialName on the header row and the name on the next row. */
@@ -496,6 +521,11 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
   const cuttingLengthMm = roundCurrency(Number(productionReport.cut_length_m) * 1000);
   const bendingInput = Number(options.bendingCost);
   const bendingCostManual = Number.isFinite(bendingInput) && bendingInput > 0 ? bendingInput : 0;
+  const fabricationInput = Number(options.fabricationCost);
+  const fabricationCostManual = Number.isFinite(fabricationInput) && fabricationInput > 0 ? fabricationInput : 0;
+  const powderCoatingInput = Number(options.powderCoatingCost);
+  const powderCoatingCostManual = Number.isFinite(powderCoatingInput) && powderCoatingInput > 0 ? powderCoatingInput : 0;
+  const welding = weldingSelection(options);
 
   const resolvedPricing = await resolveCustomerMaterialPricing({
     customerId: customer.id,
@@ -517,6 +547,9 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
     cuttingRate: resolvedPricing.cuttingRate,
     punchCount: resolvePunchCostFromReport(productionReport),
     bendingCostManual,
+    fabricationCostManual,
+    powderCoatingCostManual,
+    weldingCostManual: welding.cost,
     requireCuttingRate: true,
     requireMaterialRate: !customerProvidesMaterial,
   });
@@ -548,6 +581,11 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
     cutting_cost: breakdown.cuttingCost,
     punch_cost: breakdown.punchCost,
     bending_cost: breakdown.bendingCost,
+    fabrication_cost: breakdown.fabricationCost,
+    powder_coating_cost: breakdown.powderCoatingCost,
+    welding_required: welding.required,
+    welding_type: welding.type,
+    welding_cost: breakdown.weldingCost,
     total_job_cost: breakdown.totalJobCost,
     formulas: breakdown.formulas,
     warnings: breakdown.warnings,
@@ -557,6 +595,11 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
 async function createFromProductionReport(fields, file, userId) {
   const calculated = await calculateFromProductionReport(fields.customer_id, file, {
     bendingCost: fields.bending_cost,
+    fabricationCost: fields.fabrication_cost,
+    powderCoatingCost: fields.powder_coating_cost,
+    weldingRequired: fields.welding_required,
+    weldingType: fields.welding_type,
+    weldingCost: fields.welding_cost,
     customerProvidesMaterial: fields.customer_provides_material,
   });
   return create({
@@ -587,6 +630,11 @@ async function createFromProductionReport(fields, file, userId) {
     cutting_cost: calculated.cutting_cost,
     punch_cost: calculated.punch_cost,
     bending_cost: calculated.bending_cost,
+    fabrication_cost: calculated.fabrication_cost,
+    powder_coating_cost: calculated.powder_coating_cost,
+    welding_required: calculated.welding_required,
+    welding_type: calculated.welding_type,
+    welding_cost: calculated.welding_cost,
   }, userId);
 }
 
