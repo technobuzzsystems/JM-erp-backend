@@ -6,6 +6,7 @@ async function generateFlatCode(model, fieldName, prefix, transaction = null) {
     attributes: [fieldName],
     where: { [fieldName]: { [Op.like]: `${prefix}-%` } },
     transaction,
+    hooks: false,
     lock: transaction ? transaction.LOCK.UPDATE : undefined,
   });
 

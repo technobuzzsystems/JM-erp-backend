@@ -11,6 +11,7 @@ async function generateSequentialCode(model, fieldName, prefix, transaction = nu
       },
     },
     transaction,
+    hooks: false,
     lock: transaction ? transaction.LOCK.UPDATE : undefined,
   });
 

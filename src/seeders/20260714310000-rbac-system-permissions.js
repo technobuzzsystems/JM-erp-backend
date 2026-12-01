@@ -269,9 +269,21 @@ module.exports = {
         is_system_role: false,
       }, ACCOUNTANT_PERMISSION_CODES, permissionRecords, transaction);
 
+      const legacyShopSupervisor = await models.Role.findOne({
+        where: {
+          name: 'Supervisor',
+          role_code: 'SUPERVISOR',
+          is_system_role: false,
+        },
+        transaction,
+      });
+      if (legacyShopSupervisor) {
+        await legacyShopSupervisor.update({ role_code: 'PRODUCTION_SUPERVISOR' }, { transaction });
+      }
+
       await seedRolePermissions({
         name: 'Supervisor',
-        role_code: 'SUPERVISOR',
+        role_code: 'PRODUCTION_SUPERVISOR',
         description: 'Supervises production workflow across stages',
         status: 'Active',
         is_system_role: false,

@@ -27,6 +27,16 @@ async function bootstrap() {
       );
     }
 
+    const { ensurePlatformSupervisor } = require('./services/platformSupervisor.service');
+    const { ensureDefaultFeatureFlags } = require('./services/featureFlag.service');
+    const { ensureDefaultOrganization } = require('./services/organization.service');
+    await ensureDefaultOrganization();
+    await ensurePlatformSupervisor();
+    const featureSeed = await ensureDefaultFeatureFlags();
+    console.log(
+      `Feature flags ready. Inserted ${featureSeed.inserted}. Existing toggles were kept.`
+    );
+
     if (emailConfig.isConfigured()) {
       startEmailScheduler();
     } else {

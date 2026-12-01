@@ -5,6 +5,7 @@ const router = express.Router();
 const productionController = require('../controllers/production.controller');
 const productionReportController = require('../controllers/productionReport.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGate');
 const {
   ALLOWED_EXTENSIONS,
   MAX_FILE_SIZE_BYTES,
@@ -27,6 +28,7 @@ const upload = multer({
 });
 
 router.use(authenticateToken);
+router.use(requireFeature('PRODUCTION_REPORT_OCR'));
 
 /**
  * @openapi

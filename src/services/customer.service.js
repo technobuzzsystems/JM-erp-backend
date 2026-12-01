@@ -221,6 +221,10 @@ async function create(data, reqUser) {
   }
 
   const hasRateUpdate = CUSTOMER_RATE_FIELDS.some((field) => parseRateField(data[field]) !== undefined);
+  const { isFeatureEnabled } = require('./featureFlag.service');
+  if (!(await isFeatureEnabled('CUSTOMER_MATERIAL_RATES'))) {
+    data = { ...data, material_rates: undefined };
+  }
   const hasMaterialRates = Array.isArray(data.material_rates) && data.material_rates.length > 0;
   if (hasRateUpdate || hasMaterialRates) {
     await assertCanManageCustomerRate(reqUser);
@@ -291,6 +295,12 @@ async function update(id, data, reqUser) {
   if (data.email !== undefined) updates.email = data.email != null ? String(data.email).trim() || null : null;
   if (data.gst_number !== undefined) updates.gst_number = data.gst_number != null ? String(data.gst_number).trim() || null : null;
   if (data.address !== undefined) updates.address = data.address != null ? String(data.address).trim() || null : null;
+
+  const { isFeatureEnabled } = require('./featureFlag.service');
+  if (!(await isFeatureEnabled('CUSTOMER_MATERIAL_RATES'))) {
+    data = { ...data };
+    delete data.material_rates;
+  }
 
   const hasRateUpdate = CUSTOMER_RATE_FIELDS.some((field) => parseRateField(data[field]) !== undefined);
   const hasMaterialRatesUpdate = data.material_rates !== undefined;

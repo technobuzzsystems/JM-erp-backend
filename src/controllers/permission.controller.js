@@ -1,9 +1,17 @@
 const permissionService = require('../services/permission.service');
 const { isValidPositiveInteger } = require('../validations/customer.validation');
+const { isPlatformSupervisorRole } = require('../constants/platformSupervisor');
+
+function hideDisabledFeatures(user) {
+  return !isPlatformSupervisorRole({ role_code: user?.role_code });
+}
 
 exports.getAll = async (req, res) => {
   try {
-    const result = await permissionService.list(req.query);
+    const result = await permissionService.list({
+      ...req.query,
+      hideDisabled: hideDisabledFeatures(req.user),
+    });
     res.json(result);
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -30,6 +38,7 @@ exports.getAllGroupedByModule = async (req, res) => {
   try {
     const result = await permissionService.getAllGroupedByModule({
       status: req.query.status,
+      hideDisabled: hideDisabledFeatures(req.user),
     });
     res.json(result);
   } catch (error) {

@@ -45,6 +45,10 @@ const Quotation = require('./Quotation');
 const QuotationItem = require('./QuotationItem');
 const CustomerMaterialRate = require('./CustomerMaterialRate');
 const LoginOtp = require('./LoginOtp');
+const FeatureFlag = require('./FeatureFlag');
+const Organization = require('./Organization');
+const OrganizationFeature = require('./OrganizationFeature');
+const { installTenantScope } = require('../utils/tenantScope');
 
 Customer.hasMany(Quotation, { foreignKey: 'customer_id', as: 'quotations' });
 Quotation.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
@@ -194,6 +198,20 @@ LoginHistory.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 User.hasMany(LoginOtp, { foreignKey: 'user_id', as: 'loginOtps' });
 LoginOtp.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
 
+User.hasMany(FeatureFlag, { foreignKey: 'updated_by', as: 'updatedFeatureFlags' });
+FeatureFlag.belongsTo(User, { foreignKey: 'updated_by', as: 'updatedByUser' });
+
+Organization.hasMany(User, { foreignKey: 'organization_id', as: 'users' });
+User.belongsTo(Organization, { foreignKey: 'organization_id', as: 'organization' });
+Organization.hasMany(OrganizationFeature, { foreignKey: 'organization_id', as: 'features' });
+OrganizationFeature.belongsTo(Organization, { foreignKey: 'organization_id', as: 'organization' });
+User.hasMany(OrganizationFeature, { foreignKey: 'updated_by', as: 'updatedOrganizationFeatures' });
+OrganizationFeature.belongsTo(User, { foreignKey: 'updated_by', as: 'updatedByUser' });
+User.hasMany(Organization, { foreignKey: 'created_by', as: 'createdOrganizations' });
+Organization.belongsTo(User, { foreignKey: 'created_by', as: 'createdByUser' });
+
+installTenantScope(sequelize);
+
 // User <-> AuditLog
 User.hasMany(AuditLog, { foreignKey: 'user_id', as: 'auditLogs' });
 AuditLog.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
@@ -308,6 +326,9 @@ module.exports = {
   QuotationItem,
   CustomerMaterialRate,
   LoginOtp,
+  FeatureFlag,
+  Organization,
+  OrganizationFeature,
 };
 
 MaterialMaster.hasMany(MaterialSubCategory, { foreignKey: 'material_id', as: 'sub_categories', onDelete: 'CASCADE' });

@@ -2,8 +2,14 @@ const express = require('express');
 const router = express.Router();
 const qcInspectionController = require('../controllers/qc-inspection.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireAnyFeatureUnlessUnmatched } = require('../middleware/featureGate');
 
 router.use(authenticateToken);
+router.use(requireAnyFeatureUnlessUnmatched(
+  (path) => path.startsWith('/qc-inspections') || /^\/job-cards\/[^/]+\/qc-inspections/.test(path),
+  'CUTTING_QC',
+  'BENDING_QC'
+));
 
 // QC Inspection Routes
 // These routes assume base path is /api

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/auth.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGate');
 const { authLimiter, otpLimiter } = require('../middleware/security.middleware');
 
 const userCreateOnly = [authenticateToken, authorize('users.create')];
@@ -31,8 +32,8 @@ const userCreateOnly = [authenticateToken, authorize('users.create')];
  *         description: Account temporarily locked
  */
 router.post('/login', authLimiter, authController.login);
-router.post('/otp/send', otpLimiter, authController.sendOtp);
-router.post('/otp/verify', otpLimiter, authController.verifyOtp);
+router.post('/otp/send', otpLimiter, requireFeature('OTP_LOGIN'), authController.sendOtp);
+router.post('/otp/verify', otpLimiter, requireFeature('OTP_LOGIN'), authController.verifyOtp);
 
 /**
  * @openapi

@@ -1261,7 +1261,10 @@ async function syncJobCardSubCategories(jobCardId, subs, transaction) {
 
 async function buildJobCardFields(data, reqUser, { existingJobCard = null } = {}) {
   const canViewAll = await userCanViewAllJobCards(reqUser);
-  const bendingRequired = Boolean(data.bending_required);
+  const { isFeatureEnabled } = require('./featureFlag.service');
+  const bendingAllowed = await isFeatureEnabled('BENDING_WORKFLOW');
+  const repetitionsAllowed = await isFeatureEnabled('CUTTING_REPETITIONS');
+  const bendingRequired = bendingAllowed && Boolean(data.bending_required);
 
   let machineOperatorUser = null;
   if (data.machine_operator_id !== undefined && data.machine_operator_id !== null && data.machine_operator_id !== '') {
@@ -1316,9 +1319,11 @@ async function buildJobCardFields(data, reqUser, { existingJobCard = null } = {}
       : (existingJobCard?.thickness_mm ?? 0),
 
     gas_type: data.gas_type || existingJobCard?.gas_type || 'Oxygen',
-    cutting_repetition_cycles: data.cutting_repetition_cycles !== undefined && data.cutting_repetition_cycles !== null && data.cutting_repetition_cycles !== ''
-      ? Math.max(1, parseInt(data.cutting_repetition_cycles, 10) || 1)
-      : (existingJobCard?.cutting_repetition_cycles ?? 1),
+    cutting_repetition_cycles: !repetitionsAllowed
+      ? 1
+      : (data.cutting_repetition_cycles !== undefined && data.cutting_repetition_cycles !== null && data.cutting_repetition_cycles !== ''
+        ? Math.max(1, parseInt(data.cutting_repetition_cycles, 10) || 1)
+        : (existingJobCard?.cutting_repetition_cycles ?? 1)),
     ...(existingJobCard ? {} : { cutting_completed_cycles: 0 }),
     machine_no: data.machine_no ? parseInt(data.machine_no, 10) : null,
     bending_required: bendingRequired,

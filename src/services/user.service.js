@@ -12,6 +12,8 @@ const {
   formatUserListResponse,
   formatUserResponse,
 } = require('../utils/userHelpers');
+const { currentOrganizationId } = require('../utils/organizationContext');
+const { PLATFORM_ROLE_CODE, isPlatformSupervisorRole } = require('../constants/platformSupervisor');
 
 const BCRYPT_ROUNDS = 10;
 const PROTECTED_USERNAMES = ['admin'];
@@ -34,6 +36,14 @@ const userAttributes = [
   'updated_at',
   'deleted_at',
 ];
+
+async function platformRoleIds() {
+  const roles = await Role.findAll({
+    where: { role_code: PLATFORM_ROLE_CODE },
+    attributes: ['id'],
+  });
+  return roles.map((role) => role.id);
+}
 
 function includeRelations() {
   return [
@@ -84,14 +94,41 @@ async function list({
   }
 
   const includes = includeRelations();
-  if (role_code) {
+  const requestedRoleCode = role_code ? String(role_code).trim().toUpperCase() : '';
+  if (requestedRoleCode === PLATFORM_ROLE_CODE) {
+    return {
+      total: 0,
+      page: parseInt(page, 10),
+      limit: parseInt(limit, 10),
+      users: [],
+    };
+  }
+
+  if (requestedRoleCode) {
     const roleInclude = includes.find((item) => item.as === 'roleRecord');
     if (roleInclude) {
-      roleInclude.where = {
-        role_code: String(role_code).trim().toUpperCase(),
-      };
+      roleInclude.where = { role_code: requestedRoleCode };
       roleInclude.required = true;
     }
+  }
+
+  const hiddenRoleIds = await platformRoleIds();
+  if (hiddenRoleIds.length > 0) {
+    const clauses = [{
+      [Op.or]: [
+        { role_id: { [Op.notIn]: hiddenRoleIds } },
+        { role_id: null },
+      ],
+    }];
+    if (where[Op.or]) {
+      clauses.push({ [Op.or]: where[Op.or] });
+      delete where[Op.or];
+    }
+    if (where.role_id) {
+      clauses.push({ role_id: where.role_id });
+      delete where.role_id;
+    }
+    where[Op.and] = [...(where[Op.and] || []), ...clauses];
   }
 
   const { count, rows } = await User.findAndCountAll({
@@ -119,12 +156,24 @@ async function getById(id, { includeDeleted = false } = {}) {
     paranoid: !includeDeleted,
   });
 
-  return user ? formatUserResponse(user) : null;
+  if (!user || isPlatformSupervisorRole(user.roleRecord)) {
+    return null;
+  }
+
+  return formatUserResponse(user);
 }
 
 async function getActiveRoles() {
+  const orgId = currentOrganizationId();
+  const where = {
+    status: 'Active',
+    role_code: { [Op.ne]: PLATFORM_ROLE_CODE },
+  };
+  if (orgId) {
+    where[Op.or] = [{ organization_id: orgId }, { organization_id: null }];
+  }
   const roles = await Role.findAll({
-    where: { status: 'Active' },
+    where,
     attributes: roleAttributes,
     order: [['name', 'ASC']],
   });
@@ -187,11 +236,34 @@ async function resolveActiveRole(roleId) {
     },
   });
 
-  if (!role) {
+  if (!role || isPlatformSupervisorRole(role)) {
     throw new Error('Selected role does not exist or is inactive');
   }
 
   return role;
+}
+
+function singleAdminError() {
+  const error = new Error('This business already has an Admin. Only one Admin is allowed per business.');
+  error.statusCode = 409;
+  return error;
+}
+
+async function assertSingleAdmin(role, organizationId, excludeUserId) {
+  if (String(role?.role_code || '').toUpperCase() !== 'ADMIN') {
+    return;
+  }
+  const where = {
+    organization_id: organizationId,
+    role_id: role.id,
+  };
+  if (excludeUserId) {
+    where.id = { [Op.ne]: excludeUserId };
+  }
+  const existing = await User.count({ where });
+  if (existing > 0) {
+    throw singleAdminError();
+  }
 }
 
 async function create(data, actorId) {
@@ -210,6 +282,8 @@ async function create(data, actorId) {
   await assertUniqueMobile(mobile);
 
   const roleRecord = await resolveActiveRole(parseInt(data.role_id, 10));
+  const organizationId = currentOrganizationId() || 1;
+  await assertSingleAdmin(roleRecord, organizationId);
   const password_hash = await bcrypt.hash(data.password, BCRYPT_ROUNDS);
   const user_code = await generateUserCode(User);
 
@@ -223,6 +297,7 @@ async function create(data, actorId) {
     role: roleRecord.name,
     role_id: roleRecord.id,
     status: data.status || 'Active',
+    organization_id: organizationId,
     created_by: actorId || null,
     updated_by: actorId || null,
   });
@@ -230,8 +305,18 @@ async function create(data, actorId) {
   return getById(user.id);
 }
 
+async function assertMutableUser(id) {
+  const user = await User.findByPk(id, {
+    include: [{ model: Role, as: 'roleRecord', attributes: ['id', 'role_code'] }],
+  });
+  if (!user || isPlatformSupervisorRole(user.roleRecord)) {
+    return null;
+  }
+  return user;
+}
+
 async function update(id, data, actorId) {
-  const user = await User.findByPk(id);
+  const user = await assertMutableUser(id);
   if (!user) {
     return null;
   }
@@ -267,6 +352,8 @@ async function update(id, data, actorId) {
 
   if (data.role_id !== undefined) {
     const roleRecord = await resolveActiveRole(parseInt(data.role_id, 10));
+    const organizationId = user.organization_id || currentOrganizationId() || 1;
+    await assertSingleAdmin(roleRecord, organizationId, user.id);
     updates.role_id = roleRecord.id;
     updates.role = roleRecord.name;
   }
@@ -292,7 +379,7 @@ async function update(id, data, actorId) {
 }
 
 async function softDelete(id, actorId) {
-  const user = await User.findByPk(id);
+  const user = await assertMutableUser(id);
   if (!user) {
     return null;
   }
@@ -311,7 +398,7 @@ async function softDelete(id, actorId) {
 }
 
 async function setStatus(id, status, actorId) {
-  const user = await User.findByPk(id);
+  const user = await assertMutableUser(id);
   if (!user) {
     return null;
   }
@@ -334,7 +421,7 @@ async function setStatus(id, status, actorId) {
 }
 
 async function resetPassword(id, data, actorId) {
-  const user = await User.findByPk(id);
+  const user = await assertMutableUser(id);
   if (!user) {
     return null;
   }

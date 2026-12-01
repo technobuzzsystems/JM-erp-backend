@@ -8,6 +8,7 @@ async function generateUserCode(User) {
     },
     // Include soft-deleted rows: user_code has a global unique index in DB.
     paranoid: false,
+    hooks: false,
   });
 
   let maxSequence = 0;

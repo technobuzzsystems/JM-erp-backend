@@ -7,6 +7,7 @@ async function generateInquiryCode(Inquiry, transaction = null) {
       inquiry_code: { [Op.like]: 'INQ-%' },
     },
     transaction,
+    hooks: false,
     lock: transaction ? transaction.LOCK.UPDATE : undefined,
   });
 
@@ -26,6 +27,7 @@ async function generateDrawingCode(Drawing, transaction = null) {
     attributes: ['drawing_code'],
     where: { drawing_code: { [Op.like]: 'DRW-%' } },
     transaction,
+    hooks: false,
     lock: transaction ? transaction.LOCK.UPDATE : undefined,
   });
 

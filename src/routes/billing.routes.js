@@ -2,8 +2,16 @@ const express = require('express');
 const router = express.Router();
 const billingController = require('../controllers/billing.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeatureUnlessUnmatched } = require('../middleware/featureGate');
 
 router.use(authenticateToken);
+router.use(requireFeatureUnlessUnmatched('INVOICING_WORKFLOW', (path) => (
+  path === '/invoices'
+  || path.startsWith('/invoices/')
+  || path === '/payments'
+  || path.startsWith('/payments/')
+  || path.startsWith('/reports/')
+)));
 
 /**
  * @openapi

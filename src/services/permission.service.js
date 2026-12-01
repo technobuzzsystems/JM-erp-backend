@@ -6,6 +6,7 @@ const {
   normalizePermissionCode,
 } = require('../validations/permission.validation');
 const { invalidateAllPermissionCache } = require('./authorization.service');
+const { filterPermissionsByFeatures } = require('../utils/featurePermissionMap');
 
 const creatorAttributes = ['id', 'username', 'email'];
 const permissionAttributes = [
@@ -51,6 +52,7 @@ async function list({
   grouped = false,
   sortBy = 'module',
   sortOrder = 'ASC',
+  hideDisabled = false,
 }) {
   const queryErrors = validatePermissionSearch({ status, page, limit });
   if (queryErrors.length > 0) {
@@ -93,11 +95,28 @@ async function list({
   };
 
   if (shouldGroup) {
-    const rows = await Permission.findAll(queryOptions);
+    let rows = await Permission.findAll(queryOptions);
+    if (hideDisabled) {
+      rows = await filterPermissionsByFeatures(rows);
+    }
     return {
       total: rows.length,
       permissions: rows,
       groupedByModule: groupByModule(rows),
+    };
+  }
+
+  if (hideDisabled) {
+    let rows = await Permission.findAll(queryOptions);
+    rows = await filterPermissionsByFeatures(rows);
+    const parsedPage = parseInt(page, 10);
+    const parsedLimit = parseInt(limit, 10);
+    const offset = (parsedPage - 1) * parsedLimit;
+    return {
+      total: rows.length,
+      page: parsedPage,
+      limit: parsedLimit,
+      permissions: rows.slice(offset, offset + parsedLimit),
     };
   }
 
@@ -153,7 +172,7 @@ async function getByModule(moduleName, { status } = {}) {
   };
 }
 
-async function getAllGroupedByModule({ status } = {}) {
+async function getAllGroupedByModule({ status, hideDisabled = false } = {}) {
   const where = {};
   if (status) {
     if (!['Active', 'Inactive'].includes(status)) {
@@ -162,11 +181,15 @@ async function getAllGroupedByModule({ status } = {}) {
     where.status = status;
   }
 
-  const permissions = await Permission.findAll({
+  let permissions = await Permission.findAll({
     where,
     attributes: permissionAttributes,
     order: [['module', 'ASC'], ['name', 'ASC']],
   });
+
+  if (hideDisabled) {
+    permissions = await filterPermissionsByFeatures(permissions);
+  }
 
   return {
     total: permissions.length,

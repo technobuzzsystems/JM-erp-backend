@@ -73,6 +73,11 @@ function buildLogoAttachment(branding = {}) {
  * @param {number|null} [options.existingLogId] - when resending an existing log
  */
 async function sendEmail(options) {
+  const { isFeatureEnabled } = require('./featureFlag.service');
+  if (!(await isFeatureEnabled('EMAIL_NOTIFICATIONS'))) {
+    return { success: true, skipped: true, reason: 'EMAIL_NOTIFICATIONS disabled' };
+  }
+
   const {
     to,
     subject,

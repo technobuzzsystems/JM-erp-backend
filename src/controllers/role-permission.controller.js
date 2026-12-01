@@ -1,9 +1,16 @@
 const rolePermissionService = require('../services/role-permission.service');
 const { getRequestIp } = require('../utils/auditLogHelpers');
+const { isPlatformSupervisorRole } = require('../constants/platformSupervisor');
+
+function hideDisabledFeatures(user) {
+  return !isPlatformSupervisorRole({ role_code: user?.role_code });
+}
 
 exports.getRolePermissions = async (req, res) => {
   try {
-    const result = await rolePermissionService.getRolePermissions(req.params.roleId);
+    const result = await rolePermissionService.getRolePermissions(req.params.roleId, {
+      hideDisabled: hideDisabledFeatures(req.user),
+    });
     res.json(result);
   } catch (error) {
     const status = error.message === 'Role not found' ? 404 : 400;
@@ -17,7 +24,8 @@ exports.replaceRolePermissions = async (req, res) => {
       req.params.roleId,
       req.body.permission_ids,
       req.user?.id,
-      getRequestIp(req)
+      getRequestIp(req),
+      { preserveDisabled: hideDisabledFeatures(req.user) }
     );
     res.json(result);
   } catch (error) {

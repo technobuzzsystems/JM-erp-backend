@@ -2,8 +2,10 @@ const express = require('express');
 const router = express.Router();
 const vendorController = require('../controllers/vendor.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGate');
 
 router.use(authenticateToken);
+router.use(requireFeature('VENDORS'));
 
 /**
  * @openapi

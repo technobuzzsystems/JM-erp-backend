@@ -160,6 +160,12 @@ async function sendOtp(rawMobile) {
 }
 
 async function issueSession(user, req, res, transaction) {
+  const { assertOrganizationActive, organizationNameForUser } = require('./organization.service');
+  try {
+    await assertOrganizationActive(user);
+  } catch (error) {
+    throw new OtpAuthError(error.message || 'This business is suspended.', error.statusCode || 403);
+  }
   const roleName = user.roleRecord?.name || user.role;
   const { token, refreshToken } = buildAuthTokens(user, roleName);
   user.refresh_token = refreshToken;
@@ -171,9 +177,11 @@ async function issueSession(user, req, res, transaction) {
     status: 'Success',
   }, { transaction });
   setRefreshCookie(res, refreshToken);
+  const authUser = formatUserResponse(user);
+  authUser.organization_name = await organizationNameForUser(user);
   return {
     ...tokenPayload(token, refreshToken),
-    user: formatUserResponse(user),
+    user: authUser,
   };
 }
 

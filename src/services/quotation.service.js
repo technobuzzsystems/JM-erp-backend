@@ -179,7 +179,7 @@ async function nextQuotationNumber(transaction) {
   return `Q-${String(next).padStart(4, '0')}`;
 }
 
-function readHeader(data) {
+async function readHeader(data) {
   const customerId = parseInt(data.customer_id, 10);
   if (!Number.isInteger(customerId) || customerId <= 0) {
     throw new Error('Customer is required');
@@ -200,7 +200,9 @@ function readHeader(data) {
     throw new Error('Extra amount must be 0 or more');
   }
 
-  const discountAmount = Number(data.discount_amount || 0);
+  const { isFeatureEnabled } = require('./featureFlag.service');
+  const discountEnabled = await isFeatureEnabled('QUOTATION_DISCOUNT');
+  const discountAmount = discountEnabled ? Number(data.discount_amount || 0) : 0;
   if (!Number.isFinite(discountAmount) || discountAmount < 0) {
     throw new Error('Discount must be 0 or more');
   }
@@ -277,7 +279,7 @@ async function getById(id) {
 }
 
 async function create(data, userId) {
-  const header = readHeader(data);
+  const header = await readHeader(data);
   const items = normalizeItems(data.items);
   const totals = calculateTotals(items, header.extra_amount, header.customer_gst_number, header.discount_amount);
 
@@ -314,7 +316,7 @@ async function create(data, userId) {
 }
 
 async function update(id, data) {
-  const header = readHeader(data);
+  const header = await readHeader(data);
   const items = normalizeItems(data.items);
   const totals = calculateTotals(items, header.extra_amount, header.customer_gst_number, header.discount_amount);
 

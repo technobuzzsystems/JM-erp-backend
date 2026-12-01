@@ -2,6 +2,8 @@ const { Role, User } = require('../models');
 const { Op } = require('sequelize');
 const { validateRole, validateRoleSearch, SYSTEM_ROLE_NAMES } = require('../validations/role.validation');
 const { generateRoleCode } = require('../utils/roleHelpers');
+const { PLATFORM_ROLE_CODE, isPlatformSupervisorRole } = require('../constants/platformSupervisor');
+const { currentOrganizationId } = require('../utils/organizationContext');
 
 const creatorAttributes = ['id', 'username', 'email'];
 const roleAttributes = [
@@ -16,6 +18,7 @@ const roleAttributes = [
   'created_at',
   'updated_at',
   'deleted_at',
+  'organization_id',
 ];
 
 function includeAuditUsers() {
@@ -50,6 +53,21 @@ async function list({ search, status, page = 1, limit = 10, includeDeleted = fal
     where.status = status;
   }
 
+  where.role_code = { [Op.ne]: PLATFORM_ROLE_CODE };
+
+  const orgId = currentOrganizationId();
+  if (orgId) {
+    const orgClause = {
+      [Op.or]: [{ organization_id: orgId }, { organization_id: null }],
+    };
+    if (where[Op.or]) {
+      where[Op.and] = [{ [Op.or]: where[Op.or] }, orgClause];
+      delete where[Op.or];
+    } else {
+      where[Op.and] = [orgClause];
+    }
+  }
+
   const { count, rows } = await Role.findAndCountAll({
     where,
     attributes: roleAttributes,
@@ -68,12 +86,22 @@ async function list({ search, status, page = 1, limit = 10, includeDeleted = fal
   };
 }
 
+function belongsToCurrentOrganization(role) {
+  const orgId = currentOrganizationId();
+  if (!orgId || !role) return true;
+  return role.organization_id == null || Number(role.organization_id) === Number(orgId);
+}
+
 async function getById(id, { includeDeleted = false } = {}) {
-  return Role.findByPk(id, {
+  const role = await Role.findByPk(id, {
     attributes: roleAttributes,
     include: includeAuditUsers(),
     paranoid: !includeDeleted,
   });
+  if (!role || isPlatformSupervisorRole(role) || !belongsToCurrentOrganization(role)) {
+    return null;
+  }
+  return role;
 }
 
 async function assertUniqueName(name, excludeId = null) {
@@ -83,6 +111,10 @@ async function assertUniqueName(name, excludeId = null) {
 
   if (excludeId) {
     where.id = { [Op.ne]: excludeId };
+  }
+  const orgId = currentOrganizationId();
+  if (orgId) {
+    where[Op.or] = [{ organization_id: orgId }, { organization_id: null }];
   }
 
   const existing = await Role.findOne({ where });
@@ -108,6 +140,7 @@ async function create(data, actorId) {
     description: data.description?.trim() || null,
     status: data.status || 'Active',
     is_system_role: false,
+    organization_id: currentOrganizationId() || null,
     created_by: actorId || null,
     updated_by: actorId || null,
   });
@@ -117,7 +150,7 @@ async function create(data, actorId) {
 
 async function update(id, data, actorId) {
   const role = await Role.findByPk(id);
-  if (!role) {
+  if (!role || isPlatformSupervisorRole(role) || !belongsToCurrentOrganization(role)) {
     return null;
   }
 
@@ -156,7 +189,7 @@ async function update(id, data, actorId) {
 
 async function softDelete(id, actorId) {
   const role = await Role.findByPk(id);
-  if (!role) {
+  if (!role || isPlatformSupervisorRole(role) || !belongsToCurrentOrganization(role)) {
     return null;
   }
 
@@ -171,7 +204,7 @@ async function softDelete(id, actorId) {
 
 async function setStatus(id, status, actorId) {
   const role = await Role.findByPk(id);
-  if (!role) {
+  if (!role || isPlatformSupervisorRole(role) || !belongsToCurrentOrganization(role)) {
     return null;
   }
 

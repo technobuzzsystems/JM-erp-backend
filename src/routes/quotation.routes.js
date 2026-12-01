@@ -4,6 +4,7 @@ const path = require('path');
 const router = express.Router();
 const quotationController = require('../controllers/quotation.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGate');
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -19,6 +20,7 @@ const upload = multer({
 });
 
 router.use(authenticateToken);
+router.use(requireFeature('QUOTATION'));
 
 router.get('/defaults', authorize('quotation.view', 'quotation.create'), quotationController.getDefaults);
 router.get('/job-cards', authorize('quotation.view', 'quotation.create'), quotationController.searchJobCards);

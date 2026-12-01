@@ -23,7 +23,7 @@ exports.getAll = async (req, res) => {
     const result = await userService.list(req.query);
     res.json(result);
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };
 
@@ -53,7 +53,7 @@ exports.create = async (req, res) => {
     const user = await userService.create(req.body, req.user?.id);
     res.status(201).json(user);
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };
 
@@ -65,7 +65,7 @@ exports.update = async (req, res) => {
     }
     res.json(user);
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };
 
@@ -77,7 +77,7 @@ exports.remove = async (req, res) => {
     }
     res.json({ message: 'User deleted successfully' });
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };
 
@@ -89,7 +89,7 @@ exports.activate = async (req, res) => {
     }
     res.json(user);
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };
 
@@ -101,7 +101,7 @@ exports.deactivate = async (req, res) => {
     }
     res.json(user);
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };
 
@@ -113,6 +113,6 @@ exports.resetPassword = async (req, res) => {
     }
     res.json({ message: 'Password reset successfully', user });
   } catch (error) {
-    res.status(400).json({ error: formatUserError(error) });
+    res.status(error.statusCode || 400).json({ error: formatUserError(error) });
   }
 };

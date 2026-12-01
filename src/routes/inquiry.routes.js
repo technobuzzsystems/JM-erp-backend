@@ -4,6 +4,7 @@ const multer = require('multer');
 const path = require('path');
 const inquiryController = require('../controllers/inquiry.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGate');
 
 const storage = multer.memoryStorage();
 
@@ -33,6 +34,7 @@ const upload = multer({
 });
 
 router.use(authenticateToken);
+router.use(requireFeature('INQUIRY'));
 
 /**
  * @openapi

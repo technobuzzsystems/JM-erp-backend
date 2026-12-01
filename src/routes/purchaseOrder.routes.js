@@ -2,8 +2,10 @@ const express = require('express');
 const router = express.Router();
 const purchaseOrderController = require('../controllers/purchaseOrder.controller');
 const { authenticateToken, authorize } = require('../middleware/auth');
+const { requireFeature } = require('../middleware/featureGate');
 
 router.use(authenticateToken);
+router.use(requireFeature('PURCHASE_ORDERS'));
 
 /**
  * @openapi

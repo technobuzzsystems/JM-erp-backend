@@ -15,6 +15,7 @@ const {
 const userService = require('../services/user.service');
 const otpAuthService = require('../services/otpAuth.service');
 const authorizationService = require('../services/authorization.service');
+const { assertOrganizationActive, organizationNameForUser } = require('../services/organization.service');
 require('dotenv').config();
 
 const roleInclude = {
@@ -51,12 +52,22 @@ exports.register = async (req, res) => {
 
 exports.login = async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const password = req.body?.password;
+    const identifier = String(req.body?.username || req.body?.email || '').trim();
     const ip_address = req.ip;
     const user_agent = req.headers['user-agent'] || '';
 
+    if (!identifier || !password) {
+      return res.status(400).json({ error: 'Username or email and password are required' });
+    }
+
     const user = await User.findOne({
-      where: { username },
+      where: {
+        [Op.or]: [
+          { username: identifier },
+          { email: { [Op.iLike]: identifier } },
+        ],
+      },
       include: [roleInclude],
     });
 
@@ -83,6 +94,12 @@ exports.login = async (req, res) => {
     user.failed_login_attempts = 0;
     user.account_locked_until = null;
 
+    try {
+      await assertOrganizationActive(user);
+    } catch (orgError) {
+      return res.status(orgError.statusCode || 403).json({ error: orgError.message });
+    }
+
     const roleName = getUserRoleName(user);
     const { token, refreshToken } = buildAuthTokens(user, roleName);
 
@@ -93,9 +110,11 @@ exports.login = async (req, res) => {
 
     setRefreshCookie(res, refreshToken);
 
+    const authUser = formatUserResponse(user);
+    authUser.organization_name = await organizationNameForUser(user);
     res.json({
       ...tokenPayload(token, refreshToken),
-      user: formatUserResponse(user),
+      user: authUser,
     });
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -150,6 +169,12 @@ exports.refreshToken = async (req, res) => {
       return res.status(403).json({ error: 'User account is inactive' });
     }
 
+    try {
+      await assertOrganizationActive(user);
+    } catch (orgError) {
+      return res.status(orgError.statusCode || 403).json({ error: orgError.message });
+    }
+
     const roleName = getUserRoleName(user);
     const token = signAccessToken(user, roleName);
     setRefreshCookie(res, refreshToken);
@@ -176,13 +201,15 @@ exports.logout = async (req, res) => {
 exports.getProfile = async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id, {
-      attributes: ['id', 'user_code', 'full_name', 'username', 'email', 'mobile', 'role', 'role_id', 'status', 'created_at', 'updated_at'],
+      attributes: ['id', 'user_code', 'full_name', 'username', 'email', 'mobile', 'role', 'role_id', 'organization_id', 'status', 'created_at', 'updated_at'],
       include: [roleInclude],
     });
     if (!user) {
       return res.status(404).json({ error: 'User not found' });
     }
-    res.json(formatUserResponse(user));
+    const profile = formatUserResponse(user);
+    profile.organization_name = await organizationNameForUser(user);
+    res.json(profile);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

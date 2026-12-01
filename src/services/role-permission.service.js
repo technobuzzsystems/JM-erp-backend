@@ -8,6 +8,8 @@ const {
 } = require('../validations/role-permission.validation');
 const { recordAuditLog } = require('../utils/auditLogHelpers');
 const { invalidateRolePermissionCache } = require('./authorization.service');
+const { isPlatformSupervisorRole } = require('../constants/platformSupervisor');
+const { filterPermissionsByFeatures, hiddenFeaturePermissionIds } = require('../utils/featurePermissionMap');
 
 const permissionAttributes = [
   'id',
@@ -33,7 +35,7 @@ async function getRoleOrThrow(roleId) {
   const role = await Role.findByPk(roleId, {
     attributes: ['id', 'name', 'role_code', 'status'],
   });
-  if (!role) {
+  if (!role || isPlatformSupervisorRole(role)) {
     throw new Error('Role not found');
   }
   return role;
@@ -94,7 +96,7 @@ function buildRolePermissionResponse(role, snapshot) {
   };
 }
 
-async function getRolePermissions(roleId) {
+async function getRolePermissions(roleId, { hideDisabled = false } = {}) {
   const errors = validateRoleId(roleId);
   if (errors.length > 0) {
     throw new Error(errors.join(', '));
@@ -102,10 +104,19 @@ async function getRolePermissions(roleId) {
 
   const role = await getRoleOrThrow(parseInt(roleId, 10));
   const snapshot = await getCurrentRolePermissionSnapshot(role.id);
-  return buildRolePermissionResponse(role, snapshot);
+  if (!hideDisabled) {
+    return buildRolePermissionResponse(role, snapshot);
+  }
+  const permissions = await filterPermissionsByFeatures(snapshot.permissions);
+  return buildRolePermissionResponse(role, {
+    permission_ids: permissions.map((permission) => permission.id),
+    permission_codes: permissions.map((permission) => permission.permission_code),
+    permissions,
+    groupedByModule: groupByModule(permissions),
+  });
 }
 
-async function replaceRolePermissions(roleId, permissionIds, actorId, ipAddress) {
+async function replaceRolePermissions(roleId, permissionIds, actorId, ipAddress, { preserveDisabled = false } = {}) {
   const parsedRoleId = parseInt(roleId, 10);
   const roleErrors = validateRoleId(roleId);
   if (roleErrors.length > 0) {
@@ -122,7 +133,11 @@ async function replaceRolePermissions(roleId, permissionIds, actorId, ipAddress)
 
   try {
     const oldSnapshot = await getCurrentRolePermissionSnapshot(parsedRoleId, transaction);
-    const nextPermissionIds = await resolveActivePermissionIds(permissionIds, transaction);
+    let nextPermissionIds = await resolveActivePermissionIds(permissionIds, transaction);
+    if (preserveDisabled) {
+      const hiddenIds = await hiddenFeaturePermissionIds(oldSnapshot.permissions);
+      nextPermissionIds = [...new Set([...nextPermissionIds, ...hiddenIds])];
+    }
 
     await role.setPermissions(nextPermissionIds, { transaction });
 

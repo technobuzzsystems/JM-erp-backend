@@ -353,6 +353,8 @@ async function resolveCustomerMaterialPricing({
   customer = null,
   material = null,
 }) {
+  const { isFeatureEnabled } = require('./featureFlag.service');
+  const ratesEnabled = await isFeatureEnabled('CUSTOMER_MATERIAL_RATES');
   const { Customer, CustomerMaterialRate, MaterialMaster } = require('../models');
   const { Op } = require('sequelize');
 
@@ -380,7 +382,7 @@ async function resolveCustomerMaterialPricing({
   const defaultMaterialRate = mat?.material_rate != null ? Number(mat.material_rate) : null;
   const defaultCuttingRate = cust?.cutting_rate != null ? Number(cust.cutting_rate) : null;
 
-  if (!cust?.id || !mat?.id) {
+  if (!ratesEnabled || !cust?.id || !mat?.id) {
     return {
       materialRate: defaultMaterialRate,
       cuttingRate: defaultCuttingRate,

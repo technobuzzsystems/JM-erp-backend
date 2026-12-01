@@ -1,6 +1,7 @@
-const { Sequelize } = require('sequelize');
+const { Sequelize, DataTypes } = require('sequelize');
 const { Client } = require('pg');
 require('dotenv').config();
+const { TENANT_TABLES } = require('../constants/tenantTables');
 
 const dbConfigs = require('./database-config');
 const env = process.env.NODE_ENV || 'development';
@@ -39,6 +40,18 @@ const sequelize = new Sequelize(config.database, config.username, config.passwor
     timestamps: true,
     underscored: true,
   },
+});
+
+sequelize.addHook('beforeDefine', (attributes, options) => {
+  const spec = TENANT_TABLES[options.tableName];
+  if (!spec || attributes.organization_id) {
+    return;
+  }
+  attributes.organization_id = {
+    type: DataTypes.INTEGER,
+    allowNull: spec.allowNull,
+    defaultValue: spec.defaultValue ?? null,
+  };
 });
 
 module.exports = {
