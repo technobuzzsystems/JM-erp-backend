@@ -39,13 +39,18 @@ exports.calculate = async (req, res) => {
           customerProvidesMaterial: req.body.customer_provides_material,
           materialName: req.body.material_name || req.body.material,
           thickness: req.body.thickness,
+          cuttingRate: req.body.cutting_rate,
+          saveCuttingRate: req.body.save_cutting_rate,
         }
       ),
       CALCULATE_TIMEOUT_MS
     );
     res.json(result);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    const payload = { error: error.message };
+    if (error.code) payload.code = error.code;
+    if (error.details) payload.details = error.details;
+    res.status(400).json(payload);
   }
 };
 
@@ -54,7 +59,10 @@ exports.createFromReport = async (req, res) => {
     const quotation = await quotationService.createFromProductionReport(req.body, req.file, req.user?.id);
     res.status(201).json(quotation);
   } catch (error) {
-    res.status(400).json({ error: error.message });
+    const payload = { error: error.message };
+    if (error.code) payload.code = error.code;
+    if (error.details) payload.details = error.details;
+    res.status(400).json(payload);
   }
 };
 

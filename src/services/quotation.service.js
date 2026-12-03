@@ -1,5 +1,5 @@
 const { Op, Transaction } = require('sequelize');
-const { sequelize, Quotation, QuotationItem, Customer, JobCard, MaterialMaster } = require('../models');
+const { sequelize, Quotation, QuotationItem, Customer, JobCard, MaterialMaster, CustomerMaterialRate } = require('../models');
 const { parseProductionReportFile } = require('./productionReportParser.service');
 const normalizer = require('./productionReportNormalizer.service');
 const { validateProductionReportUpload } = require('../validations/productionReport.validation');
@@ -501,7 +501,7 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
 
   const material = await MaterialMaster.findOne({
     where: { material_name: { [Op.iLike]: materialName } },
-    attributes: ['material_name', 'material_rate', 'density'],
+    attributes: ['id', 'material_name', 'material_rate', 'density'],
   });
   if (!material) {
     throw new Error(`Material "${materialName}" from the report is not in Material Master. Add it there with the same name, rate, and density.`);
@@ -538,6 +538,59 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
     material,
   });
 
+  const typedCuttingRate = Number(options.cuttingRate);
+  const hasInlineCuttingRate = Number.isFinite(typedCuttingRate) && typedCuttingRate > 0;
+  let effectiveCuttingRate = resolvedPricing.cuttingRate;
+
+  if (!resolvedPricing.rateConfig) {
+    if (!hasInlineCuttingRate) {
+      const thicknessText = thicknessMm > 0 ? ` (${thicknessMm} mm)` : '';
+      const err = new Error(
+        `Cutting rate for ${material.material_name}${thicknessText} is not configured for ${customer.company_name || customer.name}. Enter a cutting rate to calculate.`
+      );
+      err.code = 'MISSING_CUSTOMER_MATERIAL_RATE';
+      err.details = {
+        customer_id: customer.id,
+        customer_name: customer.company_name || customer.name,
+        material_id: material.id,
+        material_name: material.material_name,
+        thickness_mm: thicknessMm > 0 ? thicknessMm : null,
+      };
+      throw err;
+    }
+
+    effectiveCuttingRate = typedCuttingRate;
+
+    if (flagOn(options.saveCuttingRate)) {
+      const targetThickness = thicknessMm > 0 ? thicknessMm : null;
+      const existingRate = await CustomerMaterialRate.findOne({
+        where: {
+          customer_id: customer.id,
+          material_id: material.id,
+          sub_category_id: null,
+          thickness_mm: targetThickness,
+        },
+      });
+      if (existingRate) {
+        await existingRate.update({
+          cutting_rate: typedCuttingRate,
+          material_rate: existingRate.material_rate ?? resolvedPricing.materialRate,
+          is_active: true,
+        });
+      } else {
+        await CustomerMaterialRate.create({
+          customer_id: customer.id,
+          material_id: material.id,
+          sub_category_id: null,
+          thickness_mm: targetThickness,
+          material_rate: resolvedPricing.materialRate,
+          cutting_rate: typedCuttingRate,
+          is_active: true,
+        });
+      }
+    }
+  }
+
   const breakdown = calculateJobCost({
     sheetLengthMm: dimensions.sheetLengthMm,
     sheetWidthMm: dimensions.sheetWidthMm,
@@ -546,7 +599,7 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
     density: material.density,
     materialRate: customerProvidesMaterial ? null : resolvedPricing.materialRate,
     cuttingLengthMm,
-    cuttingRate: resolvedPricing.cuttingRate,
+    cuttingRate: effectiveCuttingRate,
     punchCount: resolvePunchCostFromReport(productionReport),
     bendingCostManual,
     fabricationCostManual,
@@ -603,6 +656,8 @@ async function createFromProductionReport(fields, file, userId) {
     weldingType: fields.welding_type,
     weldingCost: fields.welding_cost,
     customerProvidesMaterial: fields.customer_provides_material,
+    cuttingRate: fields.cutting_rate,
+    saveCuttingRate: fields.save_cutting_rate,
   });
   return create({
     customer_id: calculated.customer_id,
@@ -665,7 +720,7 @@ async function calculateFromReportWithRate(file, options = {}) {
 
   const material = await MaterialMaster.findOne({
     where: { material_name: { [Op.iLike]: materialName } },
-    attributes: ['material_name', 'material_rate', 'density'],
+    attributes: ['id', 'material_name', 'material_rate', 'density'],
   });
   if (!material) {
     throw new Error(`Material "${materialName}" from the report is not in Material Master. Add it there with the same name, rate, and density.`);
