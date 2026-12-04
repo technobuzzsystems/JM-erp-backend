@@ -1,5 +1,5 @@
 const { HttpError } = require('../utils/errors');
-const { JobCard, JobCardProcess, JobCardAttachment, Customer, Drawing, ProductionReport, User, Role, Permission, Invoice, MaterialMaster, MaterialSubCategory, JobCardSubCategory, JobCardStopLog, JobCardStageLog, QCInspection, SheetStockLedger, CustomerSheetStockLedger, JobCardReworkOrder } = require('../models');
+const { JobCard, JobCardProcess, JobCardAttachment, Customer, Drawing, ProductionReport, User, Role, Permission, Invoice, MaterialMaster, MaterialSubCategory, JobCardSubCategory, JobCardStopLog, JobCardStageLog, QCInspection, SheetStockLedger, CustomerSheetStockLedger, JobCardReworkOrder, CustomerMaterialRate } = require('../models');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const {
@@ -306,7 +306,7 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
   let customer = plain.customer;
   if (!customer || customer.cutting_rate === undefined) {
     customer = await Customer.findByPk(plain.customer_id, {
-      attributes: ['id', 'cutting_rate'],
+      attributes: ['id', 'company_name', 'name', 'cutting_rate'],
     });
   }
 
@@ -415,7 +415,6 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
   // If customer provides their own material, do not charge material cost.
   // Cutting cost, punch cost and bending cost remain unchanged.
   const materialRate = plain.with_material ? null : (resolvedPricing.materialRate ?? null);
-  const cuttingRate = resolvedPricing.cuttingRate ?? customer?.cutting_rate;
 
   const bendingCostManual = plain.bending_required
     ? (overrides.bendingCostManual ?? decimalToNumber(plain.bending_cost) ?? 0)
@@ -426,8 +425,67 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
       ? Number(overrides.cutting_cost)
       : null);
 
-  return {
-    ...calculateJobCost({
+  const typedCuttingRate = Number(overrides.cuttingRate ?? overrides.cutting_rate);
+  const hasInlineCuttingRate = Number.isFinite(typedCuttingRate) && typedCuttingRate > 0;
+  const shouldSaveCuttingRate = overrides.saveCuttingRate === true
+    || overrides.saveCuttingRate === 'true'
+    || overrides.save_cutting_rate === true
+    || overrides.save_cutting_rate === 'true';
+
+  let cuttingRate = resolvedPricing.cuttingRate;
+  let missingCuttingRate = null;
+  let requireCuttingRate = true;
+
+  if (!resolvedPricing.rateConfig && cuttingCostManual == null) {
+    if (hasInlineCuttingRate) {
+      cuttingRate = typedCuttingRate;
+      if (shouldSaveCuttingRate && plain.customer_id && material?.id) {
+        const targetThickness = thicknessMm > 0 ? thicknessMm : null;
+        const targetSubId = plain.sub_material_id ? parseInt(plain.sub_material_id, 10) : null;
+        const existingRate = await CustomerMaterialRate.findOne({
+          where: {
+            customer_id: plain.customer_id,
+            material_id: material.id,
+            sub_category_id: targetSubId,
+            thickness_mm: targetThickness,
+          },
+        });
+        if (existingRate) {
+          await existingRate.update({
+            cutting_rate: typedCuttingRate,
+            material_rate: existingRate.material_rate ?? resolvedPricing.materialRate,
+            is_active: true,
+          });
+        } else {
+          await CustomerMaterialRate.create({
+            customer_id: plain.customer_id,
+            material_id: material.id,
+            sub_category_id: targetSubId,
+            thickness_mm: targetThickness,
+            material_rate: resolvedPricing.materialRate,
+            cutting_rate: typedCuttingRate,
+            is_active: true,
+          });
+        }
+      }
+    } else {
+      cuttingRate = 0;
+      requireCuttingRate = false;
+      const customerLabel = customer?.company_name || customer?.name || 'this customer';
+      const thicknessLabel = thicknessMm > 0 ? ` (${thicknessMm} mm)` : '';
+      const materialLabel = plain.material_name || material?.material_name || 'this material';
+      missingCuttingRate = {
+        customer_id: plain.customer_id,
+        customer_name: customerLabel,
+        material_id: material?.id || null,
+        material_name: materialLabel,
+        thickness_mm: thicknessMm > 0 ? thicknessMm : null,
+        sub_category_id: plain.sub_material_id || null,
+      };
+    }
+  }
+
+  const costResult = calculateJobCost({
     sheetLengthMm,
     sheetWidthMm,
     numOfSheets: overrides.numOfSheets ?? productionReport.num_of_sheets ?? 1,
@@ -439,9 +497,21 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
     punchCount: overrides.punchCount ?? resolvePunchCostFromReport(productionReport),
     bendingCostManual,
     cuttingCostManual,
-    requireCuttingRate: true,
+    requireCuttingRate,
     requireMaterialRate: !plain.with_material,
-    }),
+  });
+
+  if (missingCuttingRate) {
+    const thicknessLabel = missingCuttingRate.thickness_mm ? ` (${missingCuttingRate.thickness_mm} mm)` : '';
+    costResult.errors = [
+      ...(costResult.errors || []),
+      `Cutting Rate Not Configured for ${missingCuttingRate.material_name}${thicknessLabel} (${missingCuttingRate.customer_name}). Enter a cutting rate below to calculate.`,
+    ];
+  }
+
+  return {
+    ...costResult,
+    missingCuttingRate,
     thicknessMismatch: thicknessCheck.mismatch,
     jobThicknessMm: thicknessCheck.jobThicknessMm,
     reportThicknessMm: thicknessCheck.reportThicknessMm,
@@ -3059,6 +3129,8 @@ async function markJobCharges(id, data, reqUser) {
     cuttingCostManual: cuttingCostOverride,
     sheetLengthMm: partLengthMm,
     sheetWidthMm: partWidthMm,
+    cuttingRate: data.cutting_rate,
+    saveCuttingRate: data.save_cutting_rate,
   });
   if (costBreakdown.errors?.length) {
     throw new Error(costBreakdown.errors.join(' '));
@@ -3747,7 +3819,12 @@ async function saveJobCostInputs(id, data, reqUser) {
     sheetWidthMm: partWidthMm,
     bendingCostManual: bendingCost,
     cuttingCostManual: cuttingCostOverride,
+    cuttingRate: data.cutting_rate,
+    saveCuttingRate: data.save_cutting_rate,
   });
+  if (breakdown.missingCuttingRate) {
+    throw new Error(breakdown.errors?.join(' ') || 'Cutting Rate Not Configured for this customer material.');
+  }
 
   const totalJobCost = roundCurrency(
     (breakdown.materialCost || 0)
