@@ -38,6 +38,11 @@ const CustomerMaterialRate = sequelize.define('CustomerMaterialRate', {
     type: DataTypes.DECIMAL(6, 2),
     allowNull: true,
   },
+  machine_type: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+    defaultValue: 'Laser',
+  },
   material_rate: {
     type: DataTypes.DECIMAL(12, 4),
     allowNull: true,

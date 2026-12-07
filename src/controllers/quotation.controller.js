@@ -17,6 +17,7 @@ exports.calculate = async (req, res) => {
       {
         bendingCost: req.body.bending_cost,
         customerProvidesMaterial: req.body.customer_provides_material,
+        machineType: req.body.machine_type,
       }
     );
     res.json(result);

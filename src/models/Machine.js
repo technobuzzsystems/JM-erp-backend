@@ -17,7 +17,7 @@ const Machine = sequelize.define('Machine', {
     allowNull: false,
   },
   type: {
-    type: DataTypes.ENUM('Laser', 'Bending'),
+    type: DataTypes.ENUM('Laser', 'Bending', 'Waterjet'),
     allowNull: false,
   },
   capacity: {

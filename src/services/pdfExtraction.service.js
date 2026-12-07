@@ -20,6 +20,11 @@ const REPORT_KEYWORDS = [
   'Hole time',     // new machine format: "Hole time/count"
   'PriceInfo',
   'Price Info',
+  'MAXIEM Statistics',
+  'Length of cutting',
+  'Width of path',
+  'Height of path',
+  'Pierces',
 ];
 
 function countKeywordHits(text) {
@@ -43,9 +48,10 @@ function hasCompleteReportSignals(text) {
   if (!hasMeaningfulProductionReportText(raw)) {
     return false;
   }
-  const hasCutValue = /(?:CutLength|Cut\s*len\.?\s*\(?m\)?)[^\n]{0,48}\d+(?:\.\d+)?/i.test(raw)
+  const hasCutValue = /(?:CutLength|Cut\s*len\.?\s*\(?m\)?|Length\s+of\s+cutting\s*:)[^\n]{0,48}\d+(?:\.\d+)?/i.test(raw)
     || /\d+(?:\.\d+)?\s*m\b/i.test(raw);
   const hasSizeValue = /(?:SheetSize|CuttingSize|Book\s*Size)[^\n]{0,80}\d+(?:\.\d+)?\s*[xX*×]\s*\d+/i.test(raw)
+    || /Width\s+of\s+path\s*:\s*\d+(?:\.\d+)?[\s\S]{0,80}Height\s+of\s+path\s*:\s*\d+(?:\.\d+)?/i.test(raw)
     || /\d{2,5}(?:\.\d+)?\s*[xX*×]\s*\d{2,5}/.test(raw);
   return hasCutValue && hasSizeValue;
 }

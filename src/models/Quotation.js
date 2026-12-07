@@ -40,6 +40,11 @@ const Quotation = sequelize.define('Quotation', {
     type: DataTypes.INTEGER,
     allowNull: true,
   },
+  machine_type: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+    defaultValue: 'Laser',
+  },
   report_filename: {
     type: DataTypes.STRING(255),
     allowNull: true,
