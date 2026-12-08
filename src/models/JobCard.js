@@ -71,6 +71,11 @@ const JobCard = sequelize.define('JobCard', {
     type: DataTypes.INTEGER,
     allowNull: true,
   },
+  machine_type: {
+    type: DataTypes.STRING(20),
+    allowNull: false,
+    defaultValue: 'Laser',
+  },
   machine_operator: {
     type: DataTypes.STRING,
     allowNull: true,

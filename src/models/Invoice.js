@@ -97,6 +97,15 @@ const Invoice = sequelize.define('Invoice', {
     allowNull: false,
     defaultValue: 'Unpaid',
   },
+  challan_source: {
+    type: DataTypes.STRING(30),
+    allowNull: false,
+    defaultValue: 'job_card',
+  },
+  challan_details: {
+    type: DataTypes.JSONB,
+    allowNull: true,
+  },
 }, {
   tableName: 'invoices',
 });

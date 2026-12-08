@@ -8,6 +8,7 @@ const {
   resolveChargeInputDimensions,
   resolveCostThicknessMm,
   resolveCustomerMaterialPricing,
+  normalizeMachineType,
   roundCurrency,
 } = require('./jobCostCalculation.service');
 const { decimalToNumber } = require('../utils/decimalHelpers');
@@ -149,6 +150,7 @@ function formatQuotation(quotation) {
     round_off: money(plain.round_off),
     grand_total: money(plain.grand_total),
     job_card_id: plain.job_card_id || null,
+    machine_type: plain.machine_type || 'Laser',
     inquiry_id: plain.inquiry_id || null,
     job_number: plain.jobCard?.job_number || null,
     report_filename: plain.report_filename || '',
@@ -290,6 +292,7 @@ async function create(data, userId) {
       status: 'Draft',
       created_by: userId || null,
       job_card_id: data.job_card_id || null,
+      machine_type: normalizeMachineType(data.machine_type),
       report_filename: data.report_filename || null,
       material_weight_kg: data.material_weight_kg ?? null,
       material_cost: data.material_cost ?? null,
@@ -499,7 +502,7 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
 
   const material = await MaterialMaster.findOne({
     where: { material_name: { [Op.iLike]: materialName } },
-    attributes: ['material_name', 'material_rate', 'density'],
+    attributes: ['id', 'material_name', 'material_rate', 'density'],
   });
   if (!material) {
     throw new Error(`Material "${materialName}" from the report is not in Material Master. Add it there with the same name, rate, and density.`);
@@ -527,11 +530,14 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
   const powderCoatingCostManual = Number.isFinite(powderCoatingInput) && powderCoatingInput > 0 ? powderCoatingInput : 0;
   const welding = weldingSelection(options);
 
+  const machineType = normalizeMachineType(options.machineType || options.machine_type);
+
   const resolvedPricing = await resolveCustomerMaterialPricing({
     customerId: customer.id,
     materialId: material.id,
     materialName: material.material_name,
     thicknessMm,
+    machineType,
     customer,
     material,
   });
@@ -559,13 +565,15 @@ async function calculateFromProductionReport(customerId, file, options = {}) {
   }
 
   const thicknessLabel = thicknessMm > 0 ? `${thicknessMm} mm` : '';
-  const particular = ['Laser cutting', material.material_name, thicknessLabel]
+  const cuttingPrefix = machineType === 'Waterjet' ? 'Waterjet cutting' : 'Laser cutting';
+  const particular = [cuttingPrefix, material.material_name, thicknessLabel]
     .filter(Boolean)
     .join(' — ');
 
   return {
     job_card_id: null,
     job_number: '',
+    machine_type: machineType,
     customer_id: customer.id,
     customer_name: customer.company_name || customer.name,
     customer_address: customer.address || '',
@@ -601,6 +609,7 @@ async function createFromProductionReport(fields, file, userId) {
     weldingType: fields.welding_type,
     weldingCost: fields.welding_cost,
     customerProvidesMaterial: fields.customer_provides_material,
+    machineType: fields.machine_type,
   });
   return create({
     customer_id: calculated.customer_id,
@@ -624,6 +633,7 @@ async function createFromProductionReport(fields, file, userId) {
       rate: calculated.rate,
     }],
     job_card_id: null,
+    machine_type: calculated.machine_type,
     report_filename: calculated.report_filename,
     material_weight_kg: calculated.material_weight_kg,
     material_cost: calculated.material_cost,
@@ -663,7 +673,7 @@ async function calculateFromReportWithRate(file, options = {}) {
 
   const material = await MaterialMaster.findOne({
     where: { material_name: { [Op.iLike]: materialName } },
-    attributes: ['material_name', 'material_rate', 'density'],
+    attributes: ['id', 'material_name', 'material_rate', 'density'],
   });
   if (!material) {
     throw new Error(`Material "${materialName}" from the report is not in Material Master. Add it there with the same name, rate, and density.`);

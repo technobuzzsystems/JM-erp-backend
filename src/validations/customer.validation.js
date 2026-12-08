@@ -81,15 +81,25 @@ function validateCustomerMaterialRates(rates) {
       const normCut = normalizeDecimalInput(rate.cutting_rate);
       parsedCutRate = normCut != null ? Number(normCut) : NaN;
       if (Number.isNaN(parsedCutRate) || parsedCutRate < 0) {
-        errors.push(rowPrefix + 'Cutting rate must be a non-negative number');
+        errors.push(rowPrefix + 'Laser cutting rate must be a non-negative number');
+      }
+    }
+
+    let parsedWaterjetCutRate = null;
+    if (rate.waterjet_cutting_rate !== undefined && rate.waterjet_cutting_rate !== null && rate.waterjet_cutting_rate !== '') {
+      const normWjCut = normalizeDecimalInput(rate.waterjet_cutting_rate);
+      parsedWaterjetCutRate = normWjCut != null ? Number(normWjCut) : NaN;
+      if (Number.isNaN(parsedWaterjetCutRate) || parsedWaterjetCutRate < 0) {
+        errors.push(rowPrefix + 'Waterjet cutting rate must be a non-negative number');
       }
     }
 
     const hasMatRate = parsedMatRate != null && !Number.isNaN(parsedMatRate) && parsedMatRate > 0;
     const hasCutRate = parsedCutRate != null && !Number.isNaN(parsedCutRate) && parsedCutRate > 0;
+    const hasWaterjetCutRate = parsedWaterjetCutRate != null && !Number.isNaN(parsedWaterjetCutRate) && parsedWaterjetCutRate > 0;
 
-    if (!hasMatRate && !hasCutRate) {
-      errors.push(rowPrefix + 'At least one rate (material rate or cutting rate) must be provided');
+    if (!hasMatRate && !hasCutRate && !hasWaterjetCutRate) {
+      errors.push(rowPrefix + 'At least one rate (material rate, laser cutting rate, or waterjet cutting rate) must be provided');
     }
 
     const key = String(rate.material_id) + '_' + String(rate.sub_category_id || 0) + '_' + (parsedThickness != null && !Number.isNaN(parsedThickness) ? parsedThickness.toFixed(2) : 'all');

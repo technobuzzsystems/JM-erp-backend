@@ -344,15 +344,33 @@ function customerRatesConfigured(customer) {
 }
 
 
+function normalizeMachineType(value) {
+  return String(value || '').trim().toLowerCase() === 'waterjet' ? 'Waterjet' : 'Laser';
+}
+
+function resolveWaterjetStandardRate(materialName) {
+  const name = String(materialName || '').trim().toLowerCase();
+  if (!name) return null;
+  if (name === 'ms' || name.includes('mild steel') || name === 'crca' || name === 'hr' || name === 'cr') return 0.05;
+  if (name === 'ss' || name.startsWith('ss ') || name.includes('stainless')) return 0.05;
+  if (name === 'copper' || name === 'cu') return 0.04;
+  if (name.startsWith('alumin') || name === 'al') return 0.04;
+  if (name.includes('brass')) return 0.04;
+  if (name.includes('rubber')) return 0.03;
+  return null;
+}
+
 async function resolveCustomerMaterialPricing({
   customerId,
   materialId = null,
   materialName = null,
   thicknessMm = null,
   subCategoryId = null,
+  machineType = 'Laser',
   customer = null,
   material = null,
 }) {
+  const normalizedMachineType = normalizeMachineType(machineType);
   const { Customer, CustomerMaterialRate, MaterialMaster } = require('../models');
   const { Op } = require('sequelize');
 
@@ -378,9 +396,19 @@ async function resolveCustomerMaterialPricing({
   }
 
   const defaultMaterialRate = mat?.material_rate != null ? Number(mat.material_rate) : null;
-  const defaultCuttingRate = cust?.cutting_rate != null ? Number(cust.cutting_rate) : null;
+  const defaultCuttingRate = normalizedMachineType === 'Waterjet'
+    ? resolveWaterjetStandardRate(mat?.material_name || materialName)
+    : (cust?.cutting_rate != null ? Number(cust.cutting_rate) : null);
 
   if (!cust?.id || !mat?.id) {
+    if (normalizedMachineType === 'Waterjet' && defaultCuttingRate != null) {
+      return {
+        materialRate: defaultMaterialRate,
+        cuttingRate: defaultCuttingRate,
+        rateConfig: { isWaterjetDefault: true, machine_type: 'Waterjet' },
+        matchedBy: 'waterjet_default',
+      };
+    }
     return {
       materialRate: defaultMaterialRate,
       cuttingRate: defaultCuttingRate,
@@ -398,6 +426,14 @@ async function resolveCustomerMaterialPricing({
   });
 
   if (!configs || configs.length === 0) {
+    if (normalizedMachineType === 'Waterjet' && defaultCuttingRate != null) {
+      return {
+        materialRate: defaultMaterialRate,
+        cuttingRate: defaultCuttingRate,
+        rateConfig: { isWaterjetDefault: true, machine_type: 'Waterjet' },
+        matchedBy: 'waterjet_default',
+      };
+    }
     return {
       materialRate: defaultMaterialRate,
       cuttingRate: defaultCuttingRate,
@@ -446,6 +482,14 @@ async function resolveCustomerMaterialPricing({
   }
 
   if (!bestMatch) {
+    if (normalizedMachineType === 'Waterjet' && defaultCuttingRate != null) {
+      return {
+        materialRate: defaultMaterialRate,
+        cuttingRate: defaultCuttingRate,
+        rateConfig: { isWaterjetDefault: true, machine_type: 'Waterjet' },
+        matchedBy: 'waterjet_default',
+      };
+    }
     return {
       materialRate: defaultMaterialRate,
       cuttingRate: defaultCuttingRate,
@@ -457,8 +501,14 @@ async function resolveCustomerMaterialPricing({
     ? Number(bestMatch.material_rate)
     : defaultMaterialRate;
 
-  const effectiveCutRate = (bestMatch?.cutting_rate != null && Number(bestMatch.cutting_rate) > 0)
-    ? Number(bestMatch.cutting_rate)
+  const rawBestCutRate = normalizedMachineType === 'Waterjet'
+    ? (bestMatch?.waterjet_cutting_rate != null && Number(bestMatch.waterjet_cutting_rate) > 0
+      ? bestMatch.waterjet_cutting_rate
+      : (bestMatch?.machine_type === 'Waterjet' ? bestMatch.cutting_rate : null))
+    : bestMatch?.cutting_rate;
+
+  const effectiveCutRate = (rawBestCutRate != null && Number(rawBestCutRate) > 0)
+    ? Number(rawBestCutRate)
     : defaultCuttingRate;
 
   return {
@@ -483,6 +533,8 @@ module.exports = {
   compareJobReportThickness,
   customerRatesConfigured,
   resolveCustomerMaterialPricing,
+  normalizeMachineType,
+  resolveWaterjetStandardRate,
 };
 
 

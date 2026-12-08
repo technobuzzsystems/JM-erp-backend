@@ -252,6 +252,7 @@ async function create(data, reqUser) {
         thickness_mm: (r.thickness_mm !== undefined && r.thickness_mm !== null && r.thickness_mm !== '') ? parseFloat(r.thickness_mm) : null,
         material_rate: (r.material_rate !== undefined && r.material_rate !== null && r.material_rate !== '') ? parseFloat(r.material_rate) : null,
         cutting_rate: (r.cutting_rate !== undefined && r.cutting_rate !== null && r.cutting_rate !== '') ? parseFloat(r.cutting_rate) : null,
+        waterjet_cutting_rate: (r.waterjet_cutting_rate !== undefined && r.waterjet_cutting_rate !== null && r.waterjet_cutting_rate !== '') ? parseFloat(r.waterjet_cutting_rate) : null,
         is_active: r.is_active !== false,
       }));
       await CustomerMaterialRate.bulkCreate(rows, { transaction: t });
@@ -319,6 +320,7 @@ async function update(id, data, reqUser) {
           thickness_mm: (r.thickness_mm !== undefined && r.thickness_mm !== null && r.thickness_mm !== '') ? parseFloat(r.thickness_mm) : null,
           material_rate: (r.material_rate !== undefined && r.material_rate !== null && r.material_rate !== '') ? parseFloat(r.material_rate) : null,
           cutting_rate: (r.cutting_rate !== undefined && r.cutting_rate !== null && r.cutting_rate !== '') ? parseFloat(r.cutting_rate) : null,
+          waterjet_cutting_rate: (r.waterjet_cutting_rate !== undefined && r.waterjet_cutting_rate !== null && r.waterjet_cutting_rate !== '') ? parseFloat(r.waterjet_cutting_rate) : null,
           is_active: r.is_active !== false,
         }));
         await CustomerMaterialRate.bulkCreate(rows, { transaction: t });

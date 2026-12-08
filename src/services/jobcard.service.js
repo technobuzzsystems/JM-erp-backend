@@ -1,5 +1,5 @@
 const { HttpError } = require('../utils/errors');
-const { JobCard, JobCardProcess, JobCardAttachment, Customer, Drawing, ProductionReport, User, Role, Permission, Invoice, MaterialMaster, MaterialSubCategory, JobCardSubCategory, JobCardStopLog, JobCardStageLog, QCInspection, SheetStockLedger, CustomerSheetStockLedger, JobCardReworkOrder } = require('../models');
+const { JobCard, JobCardProcess, JobCardAttachment, Customer, Drawing, ProductionReport, User, Role, Permission, Invoice, MaterialMaster, MaterialSubCategory, JobCardSubCategory, JobCardStopLog, JobCardStageLog, QCInspection, SheetStockLedger, CustomerSheetStockLedger, JobCardReworkOrder, Machine } = require('../models');
 const { Op } = require('sequelize');
 const { sequelize } = require('../config/database');
 const {
@@ -68,6 +68,7 @@ const {
   resolveChargeInputDimensions,
   roundCurrency,
   resolveCustomerMaterialPricing,
+  normalizeMachineType,
 } = require('./jobCostCalculation.service');
 const { decimalToNumber } = require('../utils/decimalHelpers');
 const sheetInventoryService = require('./sheetInventory.service');
@@ -402,12 +403,24 @@ async function calculateJobCostForJobCard(jobCard, overrides = {}) {
       : 0;
 
   // Resolve customer-specific material/cutting rates, falling back to defaults
+  let resolvedMachineType = overrides.machineType || overrides.machine_type || plain.machine_type;
+  if (normalizeMachineType(resolvedMachineType) !== 'Waterjet' && plain.machine_no) {
+    let assignedMachine = plain.machine;
+    if (!assignedMachine?.type) {
+      assignedMachine = await Machine.findByPk(plain.machine_no, { attributes: ['type'] });
+    }
+    if (assignedMachine?.type === 'Waterjet') {
+      resolvedMachineType = 'Waterjet';
+    }
+  }
+  const machineType = normalizeMachineType(resolvedMachineType);
   const resolvedPricing = await resolveCustomerMaterialPricing({
     customerId: plain.customer_id,
     materialId: material?.id,
     materialName: plain.material_name,
     thicknessMm,
     subCategoryId: plain.sub_material_id,
+    machineType,
     customer,
     material,
   });
@@ -1300,6 +1313,15 @@ async function buildJobCardFields(data, reqUser, { existingJobCard = null } = {}
       sub_material_name: existingJobCard?.sub_material_name || null,
     };
 
+  let resolvedMachineType = data.machine_type ?? existingJobCard?.machine_type;
+  const parsedMachineNo = data.machine_no ? parseInt(data.machine_no, 10) : null;
+  if (normalizeMachineType(resolvedMachineType) !== 'Waterjet' && parsedMachineNo) {
+    const selectedMachine = await Machine.findByPk(parsedMachineNo, { attributes: ['type'] });
+    if (selectedMachine?.type === 'Waterjet') {
+      resolvedMachineType = 'Waterjet';
+    }
+  }
+
   const fields = {
     customer_id: parseInt(data.customer_id, 10),
     drawing_id: data.drawing_id !== undefined && data.drawing_id !== null && data.drawing_id !== ''
@@ -1356,6 +1378,7 @@ async function buildJobCardFields(data, reqUser, { existingJobCard = null } = {}
     date_of_dispatch: data.date_of_dispatch || null,
     our_bill_challan: data.our_bill_challan?.trim() || null,
     billing_date: data.with_po ? (data.billing_date || null) : null,
+    machine_type: normalizeMachineType(resolvedMachineType),
   };
 
   if (machineOperatorUser) {

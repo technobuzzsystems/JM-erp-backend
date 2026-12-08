@@ -39,6 +39,7 @@ exports.calculate = async (req, res) => {
           customerProvidesMaterial: req.body.customer_provides_material,
           materialName: req.body.material_name || req.body.material,
           thickness: req.body.thickness,
+          machineType: req.body.machine_type,
         }
       ),
       CALCULATE_TIMEOUT_MS

@@ -727,8 +727,121 @@ function extractPricingFields(text, report, confidence) {
   }
 }
 
+function isMaxiemWaterjetReport(text) {
+  return /MAXIEM\s+Statistics/i.test(text)
+    || (/Length\s+of\s+cutting\s*:/i.test(text) && /Pierces\s*:/i.test(text));
+}
+
+function mapMaxiemMaterialName(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  const lower = value.toLowerCase();
+  if (/mild\s*steel|\bms\b/i.test(lower)) return 'MS';
+  if (/stainless\s*steel|\bss\b/i.test(lower)) {
+    if (/316/i.test(lower)) return 'SS 316';
+    return 'SS 304';
+  }
+  if (/alumin/i.test(lower)) return 'Aluminium';
+  if (/copper|\bcu\b/i.test(lower)) return 'Copper';
+  if (/brass/i.test(lower)) return 'Brass';
+  if (/rubber/i.test(lower)) return 'Rubber';
+  if (/\bgi\b|galvaniz/i.test(lower)) return 'GI';
+  return value;
+}
+
+function decimalMinutesToHms(minutes) {
+  const num = Number(minutes);
+  if (!Number.isFinite(num) || num < 0) return null;
+  const totalSecs = Math.round(num * 60);
+  const hrs = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  return [hrs, mins, secs].map((v) => String(v).padStart(2, '0')).join(':');
+}
+
+function extractMaxiemWaterjetFields(text, report, confidence) {
+  const matMatch = text.match(/^\s*Material\s*:\s*(.+)$/im);
+  if (matMatch) {
+    const mapped = mapMaxiemMaterialName(matMatch[1]);
+    if (mapped) {
+      report.material.materialName = mapped;
+      setConfidence(confidence, 'material.materialName', 0.95);
+    }
+  }
+
+  const thkMatch = text.match(/^\s*Thickness\s*:\s*(\d+(?:\.\d+)?)\s*mm\b/im);
+  if (thkMatch) {
+    report.material.thickness = normalizer.parseNumber(thkMatch[1]);
+    setConfidence(confidence, 'material.thickness', 0.96);
+  }
+
+  const widthMatch = text.match(/Width\s+of\s+path\s*:\s*(\d+(?:\.\d+)?)/i);
+  const heightMatch = text.match(/Height\s+of\s+path\s*:\s*(\d+(?:\.\d+)?)/i);
+  if (widthMatch && heightMatch) {
+    const len = normalizer.parseNumber(widthMatch[1]);
+    const wid = normalizer.parseNumber(heightMatch[1]);
+    if (len != null && wid != null && len > 0 && wid > 0) {
+      report.material.sheetSize = { length: len, width: wid };
+      report.material.cuttingSize = { length: len, width: wid };
+      setConfidence(confidence, 'material.sheetSize', 0.95);
+      setConfidence(confidence, 'material.cuttingSize', 0.95);
+    }
+  }
+
+  if (report.material.numOfSheet == null) {
+    report.material.numOfSheet = 1;
+    setConfidence(confidence, 'material.numOfSheet', 0.85);
+  }
+
+  const cutMatch = text.match(/Length\s+of\s+cutting\s*:\s*(\d+(?:\.\d+)?)/i);
+  if (cutMatch) {
+    const valueInMm = normalizer.parseNumber(cutMatch[1], { decimals: 3 });
+    if (valueInMm != null) {
+      report.production.cutLength = Number((valueInMm / 1000).toFixed(6));
+      setConfidence(confidence, 'production.cutLength', 0.96);
+    }
+  }
+
+  const piercesMatch = text.match(/^\s*Pierces\s*:\s*(\d+)/im);
+  if (piercesMatch) {
+    const pierces = normalizer.parseInteger(piercesMatch[1]);
+    if (pierces != null) {
+      report.production.punchNum = pierces;
+      setConfidence(confidence, 'production.punchNum', 0.96);
+    }
+  }
+
+  const cutTimeMatch = text.match(/Total\s+time\s+spent\s+cutting\s*:\s*(\d+(?:\.\d+)?)\s*min/i);
+  if (cutTimeMatch) {
+    const formatted = decimalMinutesToHms(cutTimeMatch[1]);
+    if (formatted) {
+      report.production.cuttingTime = formatted;
+      setConfidence(confidence, 'production.cuttingTime', 0.92);
+    }
+  }
+
+  const totalTimeMatch = text.match(/Time\s+for\s+path\s*:\s*(\d+(?:\.\d+)?)\s*min/i);
+  if (totalTimeMatch) {
+    const formatted = decimalMinutesToHms(totalTimeMatch[1]);
+    if (formatted) {
+      report.production.totalTime = formatted;
+      setConfidence(confidence, 'production.totalTime', 0.92);
+    }
+  }
+
+  const dwellMatch = text.match(/Dwell\s+time\s+for\s+stationary\s+pierce\s*:\s*(\d+(?:\.\d+)?)\s*sec/i);
+  if (dwellMatch) {
+    const formatted = decimalMinutesToHms(Number(dwellMatch[1]) / 60);
+    if (formatted) {
+      report.production.punchTime = formatted;
+      setConfidence(confidence, 'production.punchTime', 0.9);
+    }
+  }
+}
+
 function looksLikeProductionReport(text) {
   return pdfExtractionService.hasMeaningfulProductionReportText(text)
+    || isMaxiemWaterjetReport(text)
     || /Production\s*Report/i.test(text)
     || (/CutLength/i.test(text) && /SheetSize/i.test(text))
     || (/\d+(?:\.\d+)?\s*m\b/i.test(text) && /PunchNum/i.test(text))
@@ -768,10 +881,15 @@ function parseProductionReportText(text) {
   const report = normalizer.createEmptyReport();
   const confidence = {};
 
-  extractHeaderFields(normalized, report, confidence);
-  extractMaterialFields(normalized, report, confidence);
-  extractProductionFields(normalized, report, confidence);
-  extractPricingFields(normalized, report, confidence);
+  if (isMaxiemWaterjetReport(normalized)) {
+    extractHeaderFields(normalized, report, confidence);
+    extractMaxiemWaterjetFields(normalized, report, confidence);
+  } else {
+    extractHeaderFields(normalized, report, confidence);
+    extractMaterialFields(normalized, report, confidence);
+    extractProductionFields(normalized, report, confidence);
+    extractPricingFields(normalized, report, confidence);
+  }
 
   const missing = normalizer.collectMissingRequired(report);
   const legacy = normalizer.toLegacyFields(report);
