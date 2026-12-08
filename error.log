@@ -155,3 +155,84 @@ ReferenceError: Machine is not defined
     at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
     at async Object.getCostBreakdown (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:591:21)
     at async C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:219:23
+[2026-12-08T05:05:19.456Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T05:05:19.466Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T05:05:19.499Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T10:56:35.745Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T10:56:35.762Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T10:56:35.775Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T11:24:58.622Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T11:24:58.663Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+[2026-12-08T11:24:58.679Z] tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+Error: tab must be one of: ready_for_dispatch, ready_to_dispatch, dispatched
+    at Object.listDispatchWorkflow (C:\Users\PRITI\JM-erp-backend\src\services\jobcard.service.js:1881:11)
+    at C:\Users\PRITI\JM-erp-backend\src\controllers\jobcard.controller.js:25:41
+    at asyncUtilWrap (C:\Users\PRITI\JM-erp-backend\node_modules\express-async-handler\index.js:3:20)
+    at Layer.handleRequest (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\Users\PRITI\JM-erp-backend\node_modules\router\lib\route.js:157:13)
+    at C:\Users\PRITI\JM-erp-backend\src\middleware\auth.js:71:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)

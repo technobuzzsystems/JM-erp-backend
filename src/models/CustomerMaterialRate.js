@@ -51,7 +51,12 @@ const CustomerMaterialRate = sequelize.define('CustomerMaterialRate', {
   cutting_rate: {
     type: DataTypes.DECIMAL(18, 8),
     allowNull: true,
-    comment: 'Customer-specific cutting rate in ₹ per mm × thickness',
+    comment: 'Customer-specific Laser cutting rate in ₹ per mm × thickness',
+  },
+  waterjet_cutting_rate: {
+    type: DataTypes.DECIMAL(18, 8),
+    allowNull: true,
+    comment: 'Customer-specific Waterjet cutting rate in ₹ per mm × thickness',
   },
   is_active: {
     type: DataTypes.BOOLEAN,

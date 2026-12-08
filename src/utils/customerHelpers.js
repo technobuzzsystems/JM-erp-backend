@@ -73,6 +73,7 @@ function formatCustomerResponse(customer) {
       thickness_mm: mr.thickness_mm != null ? formatDecimalValue(mr.thickness_mm) : null,
       material_rate: mr.material_rate != null ? formatDecimalValue(mr.material_rate) : null,
       cutting_rate: mr.cutting_rate != null ? formatDecimalValue(mr.cutting_rate) : null,
+      waterjet_cutting_rate: mr.waterjet_cutting_rate != null ? formatDecimalValue(mr.waterjet_cutting_rate) : null,
       is_active: mr.is_active !== false,
     })),
     created_at: plain.created_at,

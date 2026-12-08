@@ -405,7 +405,6 @@ async function resolveCustomerMaterialPricing({
     where: {
       customer_id: cust.id,
       material_id: mat.id,
-      machine_type: normalizedMachineType,
       is_active: true,
     },
   });
@@ -486,8 +485,14 @@ async function resolveCustomerMaterialPricing({
     ? Number(bestMatch.material_rate)
     : defaultMaterialRate;
 
-  const effectiveCutRate = (bestMatch?.cutting_rate != null && Number(bestMatch.cutting_rate) > 0)
-    ? Number(bestMatch.cutting_rate)
+  const rawBestCutRate = normalizedMachineType === 'Waterjet'
+    ? (bestMatch?.waterjet_cutting_rate != null && Number(bestMatch.waterjet_cutting_rate) > 0
+      ? bestMatch.waterjet_cutting_rate
+      : (bestMatch?.machine_type === 'Waterjet' ? bestMatch.cutting_rate : null))
+    : bestMatch?.cutting_rate;
+
+  const effectiveCutRate = (rawBestCutRate != null && Number(rawBestCutRate) > 0)
+    ? Number(rawBestCutRate)
     : defaultCuttingRate;
 
   return {
