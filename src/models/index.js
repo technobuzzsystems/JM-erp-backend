@@ -152,6 +152,8 @@ JobCard.belongsTo(Invoice, { foreignKey: 'tax_invoice_id', as: 'taxInvoice' });
 JobCard.belongsTo(Invoice, { foreignKey: 'delivery_challan_invoice_id', as: 'deliveryChallanInvoice' });
 Customer.hasMany(Invoice, { foreignKey: 'customer_id', as: 'invoices' });
 Invoice.belongsTo(Customer, { foreignKey: 'customer_id', as: 'customer' });
+VendorMaster.hasMany(Invoice, { foreignKey: 'vendor_id', as: 'invoices' });
+Invoice.belongsTo(VendorMaster, { foreignKey: 'vendor_id', as: 'vendor' });
 User.hasMany(Invoice, { foreignKey: 'created_by', as: 'createdInvoices' });
 Invoice.belongsTo(User, { foreignKey: 'created_by', as: 'createdByUser' });
 

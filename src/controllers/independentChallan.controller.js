@@ -7,6 +7,11 @@ exports.listCustomers = asyncHandler(async (_req, res) => {
   res.json(result);
 });
 
+exports.listVendors = asyncHandler(async (_req, res) => {
+  const result = await independentChallanService.listVendorsForChallan();
+  res.json(result);
+});
+
 exports.listChallans = asyncHandler(async (req, res) => {
   const result = await independentChallanService.listIndependentChallans(req.query);
   res.json(result);

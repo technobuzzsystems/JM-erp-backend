@@ -1,12 +1,35 @@
 const { Op } = require('sequelize');
-const { Invoice, Customer } = require('../models');
+const { Invoice, Customer, VendorMaster } = require('../models');
 const { sequelize } = require('../config/database');
 const { generateSequentialCode } = require('../utils/codeHelpers');
 const { parsePagination } = require('../utils/queryHelpers');
+const vendorService = require('./vendor.service');
+
+const VENDOR_ATTRIBUTES = [
+  'id',
+  'vendor_code',
+  'vendor_name',
+  'contact_person',
+  'mobile',
+  'email',
+  'gst_number',
+  'address',
+  'city',
+  'state',
+  'status',
+];
 
 function normalizeText(value) {
   const str = String(value ?? '').trim();
   return str || null;
+}
+
+function formatVendorAddress(vendor) {
+  if (!vendor) return '';
+  return [vendor.address, vendor.city, vendor.state]
+    .map((part) => String(part ?? '').trim())
+    .filter(Boolean)
+    .join(', ');
 }
 
 function normalizeItems(rawItems) {
@@ -30,7 +53,33 @@ function normalizeItems(rawItems) {
 function formatIndependentChallan(invoice) {
   const plain = invoice?.get ? invoice.get({ plain: true }) : invoice;
   const details = plain.challan_details || {};
+  const vendor = plain.vendor || null;
   const customer = plain.customer || null;
+
+  const partyName = details.vendor_name
+    || vendor?.vendor_name
+    || details.customer_name
+    || customer?.company_name
+    || customer?.name
+    || '';
+
+  const partyAddress = details.delivery_address
+    || details.vendor_address
+    || formatVendorAddress(vendor)
+    || details.customer_address
+    || customer?.address
+    || '';
+
+  const partyContact = details.vendor_contact
+    || vendor?.mobile
+    || details.customer_contact
+    || customer?.mobile
+    || '';
+
+  const partyGst = details.vendor_gst_number
+    || vendor?.gst_number
+    || customer?.gst_number
+    || null;
 
   return {
     id: plain.id,
@@ -39,27 +88,36 @@ function formatIndependentChallan(invoice) {
     invoice_type: plain.invoice_type,
     challan_source: plain.challan_source || 'accountant',
     challan_date: plain.invoice_date || details.challan_date || null,
-    customer_id: plain.customer_id,
-    customer: customer
+    vendor_id: plain.vendor_id || null,
+    vendor: vendor
       ? {
-        id: customer.id,
-        company_name: details.customer_name || customer.company_name,
-        name: details.customer_name || customer.name,
-        address: details.delivery_address || details.customer_address || customer.address,
-        mobile: details.customer_contact || customer.mobile,
-        gst_number: customer.gst_number,
+        id: vendor.id,
+        vendor_code: vendor.vendor_code,
+        vendor_name: details.vendor_name || vendor.vendor_name,
+        contact_person: vendor.contact_person,
+        mobile: partyContact,
+        address: partyAddress,
+        gst_number: partyGst,
       }
-      : {
-        id: plain.customer_id,
-        company_name: details.customer_name || '',
-        name: details.customer_name || '',
-        address: details.delivery_address || details.customer_address || '',
-        mobile: details.customer_contact || '',
-      },
-    customer_name: details.customer_name || customer?.company_name || customer?.name || '',
-    customer_address: details.customer_address || customer?.address || '',
-    customer_contact: details.customer_contact || customer?.mobile || '',
-    delivery_address: details.delivery_address || details.customer_address || customer?.address || '',
+      : null,
+    customer_id: plain.customer_id || null,
+    // Populate customer shape for shared ChallanPrintComponent A4 layout
+    customer: {
+      id: plain.vendor_id || plain.customer_id || 0,
+      company_name: partyName,
+      name: partyName,
+      address: partyAddress,
+      mobile: partyContact,
+      gst_number: partyGst,
+    },
+    vendor_name: partyName,
+    vendor_address: details.vendor_address || formatVendorAddress(vendor) || '',
+    vendor_contact: partyContact,
+    vendor_gst_number: partyGst,
+    customer_name: partyName,
+    customer_address: details.vendor_address || details.customer_address || partyAddress,
+    customer_contact: partyContact,
+    delivery_address: partyAddress,
     vehicle_number: details.vehicle_number || '',
     driver_name: details.driver_name || null,
     driver_contact: details.driver_contact || null,
@@ -83,6 +141,10 @@ async function listCustomersForChallan() {
   return { customers };
 }
 
+async function listVendorsForChallan() {
+  return vendorService.list({ limit: 500 });
+}
+
 async function listIndependentChallans({ search, page = 1, limit = 25 } = {}) {
   const { page: parsedPage, limit: parsedLimit, offset } = parsePagination({
     page,
@@ -101,6 +163,7 @@ async function listIndependentChallans({ search, page = 1, limit = 25 } = {}) {
     where[Op.or] = [
       { invoice_number: { [Op.iLike]: term } },
       sequelize.where(sequelize.cast(sequelize.col('challan_details'), 'text'), { [Op.iLike]: term }),
+      { '$vendor.vendor_name$': { [Op.iLike]: term } },
       { '$customer.company_name$': { [Op.iLike]: term } },
       { '$customer.name$': { [Op.iLike]: term } },
     ];
@@ -109,6 +172,12 @@ async function listIndependentChallans({ search, page = 1, limit = 25 } = {}) {
   const { count, rows } = await Invoice.findAndCountAll({
     where,
     include: [
+      {
+        model: VendorMaster,
+        as: 'vendor',
+        attributes: VENDOR_ATTRIBUTES,
+        required: false,
+      },
       {
         model: Customer,
         as: 'customer',
@@ -145,9 +214,16 @@ async function getIndependentChallanById(id) {
     },
     include: [
       {
+        model: VendorMaster,
+        as: 'vendor',
+        attributes: VENDOR_ATTRIBUTES,
+        required: false,
+      },
+      {
         model: Customer,
         as: 'customer',
         attributes: ['id', 'company_name', 'name', 'address', 'mobile', 'gst_number'],
+        required: false,
       },
     ],
   });
@@ -156,9 +232,9 @@ async function getIndependentChallanById(id) {
 }
 
 async function createIndependentChallan(data, userId) {
-  const customerId = parseInt(data.customer_id, 10);
-  if (!customerId || Number.isNaN(customerId)) {
-    throw new Error('Please select a valid customer');
+  const vendorId = parseInt(data.vendor_id, 10);
+  if (!vendorId || Number.isNaN(vendorId)) {
+    throw new Error('Please select a valid vendor');
   }
 
   const challanDate = normalizeText(data.challan_date);
@@ -177,12 +253,12 @@ async function createIndependentChallan(data, userId) {
   }
 
   return sequelize.transaction(async (transaction) => {
-    const customer = await Customer.findByPk(customerId, {
-      attributes: ['id', 'company_name', 'name', 'address', 'mobile', 'gst_number'],
+    const vendor = await VendorMaster.findByPk(vendorId, {
+      attributes: VENDOR_ATTRIBUTES,
       transaction,
     });
-    if (!customer) {
-      throw new Error('Selected customer was not found');
+    if (!vendor) {
+      throw new Error('Selected vendor was not found');
     }
 
     const autoGenerate = data.auto_generate_challan !== false;
@@ -204,12 +280,19 @@ async function createIndependentChallan(data, userId) {
       }
     }
 
+    const defaultVendorAddr = formatVendorAddress(vendor);
+    const vendorAddressInput = normalizeText(data.vendor_address) || normalizeText(defaultVendorAddr);
+
     const challanDetails = {
       source: 'accountant',
-      customer_name: normalizeText(data.customer_name) || customer.company_name || customer.name,
-      customer_address: normalizeText(data.customer_address) || customer.address || null,
-      customer_contact: normalizeText(data.customer_contact) || customer.mobile || null,
-      delivery_address: normalizeText(data.delivery_address) || normalizeText(data.customer_address) || customer.address || null,
+      party_type: 'vendor',
+      vendor_id: vendor.id,
+      vendor_code: vendor.vendor_code,
+      vendor_name: normalizeText(data.vendor_name) || vendor.vendor_name,
+      vendor_address: vendorAddressInput,
+      vendor_contact: normalizeText(data.vendor_contact) || vendor.mobile || null,
+      vendor_gst_number: normalizeText(data.vendor_gst_number) || vendor.gst_number || null,
+      delivery_address: normalizeText(data.delivery_address) || vendorAddressInput,
       vehicle_number: vehicleNumber,
       driver_name: normalizeText(data.driver_name),
       driver_contact: normalizeText(data.driver_contact),
@@ -223,7 +306,8 @@ async function createIndependentChallan(data, userId) {
 
     const invoice = await Invoice.create({
       job_card_id: null,
-      customer_id: customer.id,
+      customer_id: null,
+      vendor_id: vendor.id,
       invoice_number: challanNumber,
       invoice_type: 'Delivery Challan',
       challan_source: 'accountant',
@@ -240,9 +324,10 @@ async function createIndependentChallan(data, userId) {
     await invoice.reload({
       include: [
         {
-          model: Customer,
-          as: 'customer',
-          attributes: ['id', 'company_name', 'name', 'address', 'mobile', 'gst_number'],
+          model: VendorMaster,
+          as: 'vendor',
+          attributes: VENDOR_ATTRIBUTES,
+          required: false,
         },
       ],
       transaction,
@@ -254,6 +339,7 @@ async function createIndependentChallan(data, userId) {
 
 module.exports = {
   listCustomersForChallan,
+  listVendorsForChallan,
   listIndependentChallans,
   getIndependentChallanById,
   createIndependentChallan,

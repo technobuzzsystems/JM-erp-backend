@@ -7,6 +7,7 @@ router.use(authenticateToken);
 router.use(authorize('challan.independent.manage'));
 
 router.get('/customers', independentChallanController.listCustomers);
+router.get('/vendors', independentChallanController.listVendors);
 router.get('/', independentChallanController.listChallans);
 router.get('/:id', independentChallanController.getChallanById);
 router.post('/', independentChallanController.createChallan);
